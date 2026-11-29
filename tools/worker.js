@@ -341,7 +341,7 @@ const TG_TEXT = {
     rel: { lower: "спокійніше, ніж останнім часом", same: "як останнім часом", higher: "неспокійніше, ніж останнім часом" },
     base: (b, n) => `Середнє за ${n} дн.: ${b} год.`,
     level: { quiet: "спокійно", normal: "звично", busy: "неспокійно" },
-    lastOk: (a) => `Останнє «все гаразд»: ${a} тому.`, never: "«Все гаразд» ще не підтверджували за добу.",
+    lastOk: (a) => `Останнє «все гаразд»: ${a} тому.`, never: "«Все гаразд» ще не підтверджували за добу.", tz: "(за Києвом)",
     min: "хв", h: "год", app: "Застосунок",
     nation: (n, t, l) => (l === "major" ? "⚠️ Можлива масована атака: " : "") + `Тривога в ${n} з ${t} областей.`,
   },
@@ -356,7 +356,7 @@ const TG_TEXT = {
     rel: { lower: "спокойнее, чем в последнее время", same: "как в последнее время", higher: "неспокойнее, чем в последнее время" },
     base: (b, n) => `Среднее за ${n} дн.: ${b} ч.`,
     level: { quiet: "спокойно", normal: "обычно", busy: "неспокойно" },
-    lastOk: (a) => `Последнее «всё в порядке»: ${a} назад.`, never: "«Всё в порядке» за сутки ещё не подтверждали.",
+    lastOk: (a) => `Последнее «всё в порядке»: ${a} назад.`, never: "«Всё в порядке» за сутки ещё не подтверждали.", tz: "(по Киеву)",
     min: "мин", h: "ч", app: "Приложение",
     nation: (n, t, l) => (l === "major" ? "⚠️ Возможна массированная атака: " : "") + `Тревога в ${n} из ${t} областей.`,
   },
@@ -367,11 +367,11 @@ const TG_TEXT = {
     confirmed: (t) => `✓ Bestätigt um ${t} Uhr (Kyjiwer Zeit).`,
     alert: "🔴 Luftalarm in Tschernihiw", clear: "🟢 Kein Alarm in Tschernihiw", unknown: "Status unbekannt",
     scope: { city: "für die Stadt", raion: "für den ganzen Bezirk Tschernihiw", oblast: "für die ganze Oblast" },
-    since: "seit", day: (h, c, l) => `Letzte 24 Std.: ${String(h).replace(".", ",")} Std. unter Alarm, ${c} Alarme` + (l ? ` (${l}).` : "."),
+    since: "seit", day: (h, c, l) => `Letzte 24 Std.: ${String(h).replace(".", ",")} Std. unter Alarm, Anzahl Alarme: ${c}` + (l ? ` (${l}).` : "."),
     rel: { lower: "ruhiger als zuletzt", same: "wie zuletzt", higher: "unruhiger als zuletzt" },
     base: (b, n) => `Schnitt der letzten ${n} Tage: ${String(b).replace(".", ",")} Std.`,
     level: { quiet: "ruhig", normal: "normal", busy: "unruhig" },
-    lastOk: (a) => `Letztes „Mir geht’s gut“: vor ${a}.`, never: "Heute wurde noch nicht bestätigt.",
+    lastOk: (a) => `Letztes „Mir geht’s gut“: vor ${a}` + (a.endsWith(".") ? "" : "."), never: "In den letzten 24 Std. wurde noch nicht bestätigt.", tz: "Uhr (Kyjiwer Zeit)",
     min: "Min.", h: "Std.", app: "App",
     nation: (n, t, l) => (l === "major" ? "⚠️ Möglicher Großangriff: " : "") + `Alarm in ${n} von ${t} Oblasten.`,
   },
@@ -400,7 +400,7 @@ async function tgStatus(env, T) {
     const [areas] = await getAreas();
     nationNow = areas._nation || null;
     const c = areas.chernihiv_city;
-    if (c.status === "alert") lines.push(`${T.alert}${c.scope ? " (" + T.scope[c.scope] + ")" : ""}${c.since ? ", " + T.since + " " + kyivTime(c.since) : ""}`);
+    if (c.status === "alert") lines.push(`${T.alert}${c.scope ? " (" + T.scope[c.scope] + ")" : ""}${c.since ? ", " + T.since + " " + kyivTime(c.since) + " " + T.tz : ""}`);
     else lines.push(T.clear);
   } catch (e) { lines.push(T.unknown); }
   if (nationNow) lines.push(T.nation(nationNow.active, nationNow.total, nationNow.level));
