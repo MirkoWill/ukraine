@@ -49,6 +49,7 @@ const TEXT = {
     dailyBody: (h, c) => `${h} год під тривогою, тривог: ${c}.`,
     threat: (l) => `Рівень загрози в Чернігові: ${l}/5 — ${l >= 5 ? "критично" : "високо"}`,
     threatBody: "Будь ласка, будь обережна. Подробиці в розділі «Новини».",
+    warn: "Попередження: пуски ракет", warnBody: "Ракети можуть долетіти за 1–3 години. При тривозі одразу в укриття.",
   },
   ru: {
     alert: "Воздушная тревога: Чернигов",
@@ -64,6 +65,7 @@ const TEXT = {
     dailyBody: (h, c) => `${String(h).replace(".", ",")} ч под тревогой, тревог: ${c}.`,
     threat: (l) => `Уровень угрозы в Чернигове: ${l}/5 — ${l >= 5 ? "критично" : "высоко"}`,
     threatBody: "Пожалуйста, будь осторожна. Подробности в разделе «Новости».",
+    warn: "Предупреждение: пуски ракет", warnBody: "Ракеты могут долететь за 1–3 часа. При тревоге сразу в укрытие.",
   },
   de: {
     alert: "Luftalarm in Tschernihiw",
@@ -79,6 +81,7 @@ const TEXT = {
     dailyBody: (h, c) => `${String(h).replace(".", ",")} Std. unter Alarm, Anzahl Alarme: ${c}.`,
     threat: (l) => `Gefahrenstufe Tschernihiw: ${l}/5 – ${l >= 5 ? "kritisch" : "hoch"}`,
     threatBody: "Bitte vorsichtig sein. Einzelheiten im Reiter „News“.",
+    warn: "Vorwarnung: Raketenstarts", warnBody: "Raketen können in 1–3 Stunden eintreffen. Bei Alarm sofort in den Schutzraum.",
   },
 };
 
@@ -169,6 +172,9 @@ self.addEventListener("push", (event) => {
     } else if (fresh && ev.kind === "threat" && ev.level) {
       title = T.threat(ev.level);
       body = T.threatBody;
+    } else if (fresh && ev.kind === "warn") {
+      title = T.warn;
+      body = T.warnBody;
     } else {
       title = T.test;
       body = T.testBody;
@@ -181,7 +187,7 @@ self.addEventListener("push", (event) => {
       renotify: true,
       requireInteraction: fresh && ev.kind === "alert",
       vibrate: fresh && ev.kind === "alert" ? [400, 200, 400, 200, 400] : [200],
-      data: { url: fresh && ev.kind === "threat" ? "./#news" : "./#live" },
+      data: { url: fresh && (ev.kind === "threat" || ev.kind === "warn") ? "./#news" : "./#live" },
     });
   })());
 });
