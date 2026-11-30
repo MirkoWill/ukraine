@@ -2,6 +2,9 @@
 //
 // GET  /            aktueller Luftalarm-Status (Stadt Tschernihiw, Bezirk, Oblast, Kyjiw, Strecke)
 //                   plus 24-Stunden-Lage der Stadt und landesweite Lage (wie viele Oblaste im Alarm)
+// GET  /news?lang=  aktuelle Meldungen: offizielle Telegram-Kanäle (Luftwaffe, Gebietsverwaltung,
+//                   Suspilne Tschernihiw) und Nachrichten zu Tschernihiw aus seriösen Medien (Google News).
+//                   Im Speicher des Workers 10 Minuten zwischengespeichert, keine KV-Schreibvorgänge.
 // GET  /vapid       öffentlicher Schlüssel für Push-Benachrichtigungen
 // POST /subscribe   Push-Abo speichern            { subscription, lang }
 // POST /unsubscribe Push-Abo löschen              { endpoint }
@@ -434,6 +437,81 @@ async function tgHandle(env, upd) {
   return send(await tgStatus(env, T), tgKeyboard(T));
 }
 
+// ---------- News ----------
+const TG_CHANNELS = [
+  ["kpszsu", "airforce"],            // Повітряні сили ЗСУ (offiziell)
+  ["chernigivskaODA", "oda"],        // В'ячеслав Чаус / Чернігівська ОВА (offiziell)
+  ["suspilnechernihiv", "suspilne"], // Суспільне Чернігів (öffentlich-rechtlich)
+];
+// Ukrainische Medien: nur bekannte, seriöse Quellen (Google News liefert sonst auch Fahrpläne, Sport, Werbung)
+const NEWS_UK_OK = /(^|\.)(suspilne\.media|ukrinform\.ua|che\.cn\.ua|cntime\.cn\.ua|cheline\.com\.ua|gorod\.cn\.ua|fakty\.com\.ua|5\.ua|pravda\.com\.ua|unian\.ua|rbc\.ua|nv\.ua|zn\.ua|hromadske\.ua|lb\.ua|liga\.net|tsn\.ua|24tv\.ua|censor\.net|radiosvoboda\.org|bbc\.com|kyivindependent\.com)$/;
+const NEWS_UK_TOPIC = /атак|обстріл|удар|дрон|БпЛА|безпілот|ракет|тривог|вибух|загибл|поранен|світл|відключ|енерг|евакуац|ОВА|Чаус|шахед|балістик|комендант|ворог|ППО|укритт/i;
+// Deutsche Medien: alles außer Spam und russischen Staatsmedien, aber nur zum Thema
+const NEWS_DE_BAD = /(\.ru|\.su|\.es|rt\.com|sputnik|tass|ria\.)$/;
+const NEWS_DE_TOPIC = /Angriff|Drohne|Rakete|Tote|Verletzt|Strom|Beschuss|Luftalarm|Krieg|Explosion|Einschlag|Energie|Front/i;
+const NEWS_Q = {
+  uk: "https://news.google.com/rss/search?q=" + encodeURIComponent("Чернігів OR Чернігівщина when:2d") + "&hl=uk&gl=UA&ceid=UA:uk",
+  de: "https://news.google.com/rss/search?q=" + encodeURIComponent("Tschernihiw OR Tschernigow OR Nischyn when:7d") + "&hl=de&gl=DE&ceid=DE:de",
+};
+const NEWS_CACHE = {};
+
+function unescapeHtml(s) {
+  return s.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+}
+async function fetchText(url) {
+  const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; chernihiv-trip-status/1.0)" }, cf: { cacheTtl: 300, cacheEverything: true } });
+  if (!r.ok) throw new Error(url + " " + r.status);
+  return r.text();
+}
+async function tgPosts(name, kind) {
+  const h = await fetchText("https://t.me/s/" + name);
+  const parts = h.split('<div class="tgme_widget_message_wrap').slice(1);
+  const out = [];
+  for (const p of parts) {
+    const id = (p.match(/data-post="([^"]+)"/) || [])[1];
+    const at = (p.match(/<time datetime="([^"]+)"/) || [])[1];
+    const m = p.match(/<div class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/);
+    if (!id || !at || !m) continue;
+    const text = unescapeHtml(m[1].replace(/<br\s*\/?>/gi, "\n").replace(/<i class="emoji"[^>]*>|<\/i>/g, "").replace(/<[^>]+>/g, "")).replace(/\n{3,}/g, "\n\n").trim();
+    if (text) out.push({ kind, text: text.slice(0, 1200), at: new Date(at).toISOString(), url: "https://t.me/" + id });
+  }
+  return out.slice(-8);
+}
+async function googleNews(lang) {
+  const x = await fetchText(NEWS_Q[lang]);
+  const out = [];
+  for (const it of x.match(/<item>[\s\S]*?<\/item>/g) || []) {
+    const title = unescapeHtml((it.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || "");
+    const link = ((it.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || "").trim();
+    const date = (it.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1];
+    const srcUrl = (it.match(/<source url="([^"]+)"/) || [])[1] || "";
+    const source = unescapeHtml((it.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1] || "");
+    let host = "";
+    try { host = new URL(srcUrl).hostname.replace(/^www\./, ""); } catch (e) {}
+    const ok = lang === "uk" ? NEWS_UK_OK.test(host) && NEWS_UK_TOPIC.test(title) : !NEWS_DE_BAD.test(host) && NEWS_DE_TOPIC.test(title);
+    if (!ok || !/^https:\/\/news\.google\.com\//.test(link)) continue;
+    const clean = source && title.endsWith(" - " + source) ? title.slice(0, -(source.length + 3)) : title;
+    if (out.some((o) => o.title === clean)) continue;
+    out.push({ title: clean, source, url: link, at: date ? new Date(date).toISOString() : null });
+  }
+  return out.sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0)).slice(0, 15);
+}
+async function getNews(lang) {
+  const key = lang === "de" ? "de" : "uk";
+  const c = NEWS_CACHE[key];
+  if (c && Date.now() - c.t < 10 * 60 * 1000) return c.data;
+  // je Kanal getrennt, neueste zuerst (die Luftwaffe meldet so oft, dass sie die anderen sonst verdrängt)
+  const lists = await Promise.all(TG_CHANNELS.map(([n, k]) => tgPosts(n, k).catch(() => [])));
+  const tg = {};
+  TG_CHANNELS.forEach(([, k], i) => { tg[k] = lists[i].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, k === "airforce" ? 8 : 5); });
+  const news = await googleNews(key).catch(() => []);
+  const data = { at: new Date().toISOString(), tg, news };
+  if (lists.some((l) => l.length) || news.length) NEWS_CACHE[key] = { t: Date.now(), data };
+  return data;
+}
+
 // ---------- Zugang: Code einmal pro Gerät, danach Geräte-Schlüssel ----------
 const PIN_FAIL_MAX = 20; // Fehlversuche insgesamt je Stunde (begrenzt auch die KV-Schreibvorgänge)
 async function checkPin(env, p) {
@@ -464,6 +542,10 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: HEADERS });
     const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
 
+    if (path === "/news") {
+      const lang = new URL(request.url).searchParams.get("lang");
+      return json(await getNews(lang), 200, { "cache-control": "public, max-age=300" });
+    }
     if (path === "/vapid") {
       if (!kv(env)) return json({ error: "Kein KV-Speicher verbunden" }, 503);
       return json({ key: (await getVapid(env)).pub }, 200, { "cache-control": "no-store" });
