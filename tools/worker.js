@@ -261,7 +261,13 @@ function last24(h) {
     const diff = hours - base, enough = Math.abs(diff) >= Math.max(1.5, base * 0.25);
     rel = !enough ? "same" : diff < 0 ? "lower" : "higher";
   }
-  return { hours, count, level, rel, base, baseDays: days.length, complete: h.start <= from, since: new Date(h.start).toISOString() };
+  // Tageswerte für die Entwicklung: [letzte 24 Std., 24–48 Std. davor, …], null = nicht vollständig erfasst
+  const series = [hours];
+  for (let k = 1; k < BASE_DAYS; k++) {
+    const a = now - (k + 1) * DAY, b = now - k * DAY;
+    series.push(a < cover ? null : Math.round(alarmHours(spans, a, b)[0] * 10) / 10);
+  }
+  return { hours, count, level, rel, base, baseDays: days.length, series, complete: h.start <= from, since: new Date(h.start).toISOString() };
 }
 
 // ---------- Web Push (ohne Inhalt, nur VAPID-Signatur) ----------
