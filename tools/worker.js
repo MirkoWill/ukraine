@@ -444,7 +444,7 @@ const TG_CHANNELS = [
   ["suspilnechernihiv", "suspilne"], // Суспільне Чернігів (öffentlich-rechtlich)
 ];
 // Ukrainische Medien: nur bekannte, seriöse Quellen (Google News liefert sonst auch Fahrpläne, Sport, Werbung)
-const NEWS_UK_OK = /(^|\.)(suspilne\.media|ukrinform\.ua|che\.cn\.ua|cntime\.cn\.ua|cheline\.com\.ua|gorod\.cn\.ua|fakty\.com\.ua|5\.ua|pravda\.com\.ua|unian\.ua|rbc\.ua|nv\.ua|zn\.ua|hromadske\.ua|lb\.ua|liga\.net|tsn\.ua|24tv\.ua|censor\.net|radiosvoboda\.org|bbc\.com|kyivindependent\.com)$/;
+const NEWS_UK_OK = /(^|\.)(suspilne\.media|ukrinform\.ua|che\.cn\.ua|cntime\.cn\.ua|cheline\.com\.ua|gorod\.cn\.ua|fakty\.com\.ua|5\.ua|pravda\.com\.ua|unian\.ua|rbc\.ua|nv\.ua|zn\.ua|hromadske\.ua|lb\.ua|liga\.net|tsn\.ua|24tv\.ua|censor\.net|radiosvoboda\.org|bbc\.com|kyivindependent\.com|interfax\.com\.ua|rubryka\.com|ua\.news)$/;
 const NEWS_UK_TOPIC = /атак|обстріл|удар|дрон|БпЛА|безпілот|ракет|тривог|вибух|загибл|поранен|світл|відключ|енерг|евакуац|ОВА|Чаус|шахед|балістик|комендант|ворог|ППО|укритт/i;
 // Deutsche Medien: alles außer Spam und russischen Staatsmedien, aber nur zum Thema
 const NEWS_DE_BAD = /(\.ru|\.su|\.es|rt\.com|sputnik|tass|ria\.)$/;
@@ -453,6 +453,11 @@ const NEWS_Q = {
   uk: "https://news.google.com/rss/search?q=" + encodeURIComponent("Чернігів OR Чернігівщина when:2d") + "&hl=uk&gl=UA&ceid=UA:uk",
   de: "https://news.google.com/rss/search?q=" + encodeURIComponent("Tschernihiw OR Tschernigow OR Nischyn when:7d") + "&hl=de&gl=DE&ceid=DE:de",
 };
+// Ersatzquelle, falls Google aus der EU nur die Cookie-Zustimmungsseite liefert
+const NEWS_BING = {
+  uk: "https://www.bing.com/news/search?format=rss&setlang=uk&cc=UA&q=" + encodeURIComponent("Чернігів"),
+  de: "https://www.bing.com/news/search?format=rss&setlang=de&cc=DE&q=" + encodeURIComponent("Tschernihiw"),
+};
 const NEWS_CACHE = {};
 
 function unescapeHtml(s) {
@@ -460,8 +465,8 @@ function unescapeHtml(s) {
     .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
 }
-async function fetchText(url) {
-  const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; chernihiv-trip-status/1.0)" }, cf: { cacheTtl: 300, cacheEverything: true } });
+async function fetchText(url, extra = {}) {
+  const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; chernihiv-trip-status/1.0)", ...extra }, cf: { cacheTtl: 300, cacheEverything: true } });
   if (!r.ok) throw new Error(url + " " + r.status);
   return r.text();
 }
@@ -479,24 +484,52 @@ async function tgPosts(name, kind) {
   }
   return out.slice(-8);
 }
-async function googleNews(lang) {
-  const x = await fetchText(NEWS_Q[lang]);
-  const out = [];
-  for (const it of x.match(/<item>[\s\S]*?<\/item>/g) || []) {
-    const title = unescapeHtml((it.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || "");
-    const link = ((it.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || "").trim();
-    const date = (it.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1];
-    const srcUrl = (it.match(/<source url="([^"]+)"/) || [])[1] || "";
-    const source = unescapeHtml((it.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1] || "");
-    let host = "";
-    try { host = new URL(srcUrl).hostname.replace(/^www\./, ""); } catch (e) {}
-    const ok = lang === "uk" ? NEWS_UK_OK.test(host) && NEWS_UK_TOPIC.test(title) : !NEWS_DE_BAD.test(host) && NEWS_DE_TOPIC.test(title);
-    if (!ok || !/^https:\/\/news\.google\.com\//.test(link)) continue;
-    const clean = source && title.endsWith(" - " + source) ? title.slice(0, -(source.length + 3)) : title;
-    if (out.some((o) => o.title === clean)) continue;
-    out.push({ title: clean, source, url: link, at: date ? new Date(date).toISOString() : null });
+// Ein Feed-Eintrag -> { title, source, url, at, host } oder null
+function rssItem(it, kind) {
+  const get = (re) => ((it.match(re) || [])[1] || "").trim();
+  let title = unescapeHtml(get(/<title>([\s\S]*?)<\/title>/));
+  let link = unescapeHtml(get(/<link>([\s\S]*?)<\/link>/));
+  const date = get(/<pubDate>([\s\S]*?)<\/pubDate>/);
+  let source = "", host = "";
+  if (kind === "google") {
+    source = unescapeHtml(get(/<source[^>]*>([\s\S]*?)<\/source>/));
+    try { host = new URL(get(/<source url="([^"]+)"/)).hostname; } catch (e) {}
+    if (source && title.endsWith(" - " + source)) title = title.slice(0, -(source.length + 3));
+    if (!/^https:\/\/news\.google\.com\//.test(link)) return null;
+  } else {
+    source = unescapeHtml(get(/<News:Source>([\s\S]*?)<\/News:Source>/));
+    try { const u = new URL(link); link = u.searchParams.get("url") || link; host = new URL(link).hostname; } catch (e) { return null; }
+    if (!/^https:\/\//.test(link)) return null;
   }
-  return out.sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0)).slice(0, 15);
+  return { title, source, url: link, at: date ? new Date(date).toISOString() : null, host: host.replace(/^www\./, "") };
+}
+async function mediaNews(lang) {
+  const feeds = [
+    fetchText(NEWS_Q[lang], { cookie: "CONSENT=YES+cb; SOCS=CAI" }).then((x) => [x, "google"]),
+    fetchText(NEWS_BING[lang]).then((x) => [x, "bing"]),
+  ];
+  const out = [], count = { google: 0, bing: 0 };
+  for (const res of await Promise.allSettled(feeds)) {
+    if (res.status !== "fulfilled") continue;
+    const [x, kind] = res.value;
+    const items = x.match(/<item>[\s\S]*?<\/item>/g) || [];
+    count[kind] = items.length; // zur Kontrolle: wie viele Einträge jede Quelle geliefert hat
+    for (const it of items) {
+      const n = rssItem(it, kind);
+      if (!n || !n.at || Date.now() - Date.parse(n.at) > 7 * DAY) continue;
+      const ok = lang === "uk"
+        ? NEWS_UK_OK.test(n.host) && NEWS_UK_TOPIC.test(n.title)
+        : !NEWS_DE_BAD.test(n.host) && NEWS_DE_TOPIC.test(n.title);
+      if (!ok) continue;
+      const key = n.title.toLowerCase().slice(0, 60);
+      if (out.some((o) => o.title.toLowerCase().slice(0, 60) === key)) continue;
+      delete n.host;
+      out.push(n);
+    }
+  }
+  const list = out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 15);
+  list.count = count;
+  return list;
 }
 async function getNews(lang) {
   const key = lang === "de" ? "de" : "uk";
@@ -506,8 +539,8 @@ async function getNews(lang) {
   const lists = await Promise.all(TG_CHANNELS.map(([n, k]) => tgPosts(n, k).catch(() => [])));
   const tg = {};
   TG_CHANNELS.forEach(([, k], i) => { tg[k] = lists[i].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, k === "airforce" ? 8 : 5); });
-  const news = await googleNews(key).catch(() => []);
-  const data = { at: new Date().toISOString(), tg, news };
+  const news = await mediaNews(key).catch(() => []);
+  const data = { at: new Date().toISOString(), tg, news, sources: news.count || null };
   if (lists.some((l) => l.length) || news.length) NEWS_CACHE[key] = { t: Date.now(), data };
   return data;
 }
