@@ -6,7 +6,7 @@
 
 const WORKER = "https://ukraine-alarm.plain-paper-0d28.workers.dev";
 const ICON = "icons/icon-192.png";
-const CACHE = "app-v5";
+const CACHE = "app-v6";
 const LIVE_CACHE = "live";
 const APP = [
   "./", "index.html", "manifest.webmanifest", "fonts/fonts.css", "data/stats.json",
@@ -47,6 +47,8 @@ const TEXT = {
     okBody: "Надіслано о ",
     daily: { quiet: "Чернігів за добу: спокійно", normal: "Чернігів за добу: звично", busy: "Чернігів за добу: неспокійно" },
     dailyBody: (h, c) => `${h} год під тривогою, тривог: ${c}.`,
+    threat: (l) => `Рівень загрози в Чернігові: ${l}/5 — ${l >= 5 ? "критично" : "високо"}`,
+    threatBody: "Будь ласка, будь обережна. Подробиці в розділі «Новини».",
   },
   ru: {
     alert: "Воздушная тревога: Чернигов",
@@ -60,6 +62,8 @@ const TEXT = {
     okBody: "Отправлено в ",
     daily: { quiet: "Чернигов за сутки: спокойно", normal: "Чернигов за сутки: обычно", busy: "Чернигов за сутки: неспокойно" },
     dailyBody: (h, c) => `${String(h).replace(".", ",")} ч под тревогой, тревог: ${c}.`,
+    threat: (l) => `Уровень угрозы в Чернигове: ${l}/5 — ${l >= 5 ? "критично" : "высоко"}`,
+    threatBody: "Пожалуйста, будь осторожна. Подробности в разделе «Новости».",
   },
   de: {
     alert: "Luftalarm in Tschernihiw",
@@ -73,6 +77,8 @@ const TEXT = {
     okBody: "Gesendet um ",
     daily: { quiet: "Tschernihiw, letzte 24 Std.: ruhig", normal: "Tschernihiw, letzte 24 Std.: normal", busy: "Tschernihiw, letzte 24 Std.: unruhig" },
     dailyBody: (h, c) => `${String(h).replace(".", ",")} Std. unter Alarm, Anzahl Alarme: ${c}.`,
+    threat: (l) => `Gefahrenstufe Tschernihiw: ${l}/5 – ${l >= 5 ? "kritisch" : "hoch"}`,
+    threatBody: "Bitte vorsichtig sein. Einzelheiten im Reiter „News“.",
   },
 };
 
@@ -160,6 +166,9 @@ self.addEventListener("push", (event) => {
     } else if (fresh && ev.kind === "daily" && ev.level) {
       title = T.daily[ev.level];
       body = T.dailyBody(ev.hours, ev.count);
+    } else if (fresh && ev.kind === "threat" && ev.level) {
+      title = T.threat(ev.level);
+      body = T.threatBody;
     } else {
       title = T.test;
       body = T.testBody;
@@ -172,7 +181,7 @@ self.addEventListener("push", (event) => {
       renotify: true,
       requireInteraction: fresh && ev.kind === "alert",
       vibrate: fresh && ev.kind === "alert" ? [400, 200, 400, 200, 400] : [200],
-      data: { url: "./#live" },
+      data: { url: fresh && ev.kind === "threat" ? "./#news" : "./#live" },
     });
   })());
 });
@@ -181,9 +190,10 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const target = (event.notification.data && event.notification.data.url) || "./#live";
     for (const c of all) {
-      if ("focus" in c) { c.navigate && c.navigate("./#live"); return c.focus(); }
+      if ("focus" in c) { c.navigate && c.navigate(target); return c.focus(); }
     }
-    return self.clients.openWindow("./#live");
+    return self.clients.openWindow(target);
   })());
 });

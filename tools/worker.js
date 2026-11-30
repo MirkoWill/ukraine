@@ -353,6 +353,11 @@ const TG_TEXT = {
     lastOk: (a) => `Останнє «все гаразд»: ${a} тому.`, never: "«Все гаразд» ще не підтверджували за добу.", tz: "(за Києвом)",
     min: "хв", h: "год", app: "Застосунок",
     nation: (n, t, l) => (l === "major" ? "⚠️ Можлива масована атака: " : "") + `Тривога в ${n} з ${t} областей.`,
+    lvl: ["", "спокійно", "звично", "підвищено", "високо", "критично"],
+    lvlLine: (l, n) => `Рівень загрози в Чернігові: ${l}/5 — ${n}.`,
+    rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Рівень загрози в Чернігові: ${l}/5 — ${n}.`,
+    why: { cityHurt: "Є постраждалі або загиблі в місті (24 год).", heavyCity6: "Ракети в напрямку Чернігова (6 год).", hit6: "Вибухи або влучання в місті (6 год).", nationMajor: "Тривога майже по всій Україні.", nationHigh: "Тривога в багатьох областях.", alarmHigher: "Тривоги довші, ніж останнім часом.", massive: "Уночі масована атака на Україну." },
+    advice: "Будь ласка, будь обережна і йди в укриття при тривозі.",
   },
   ru: {
     ok: "✓ Со мной всё в порядке", status: "Статус",
@@ -368,6 +373,11 @@ const TG_TEXT = {
     lastOk: (a) => `Последнее «всё в порядке»: ${a} назад.`, never: "«Всё в порядке» за сутки ещё не подтверждали.", tz: "(по Киеву)",
     min: "мин", h: "ч", app: "Приложение",
     nation: (n, t, l) => (l === "major" ? "⚠️ Возможна массированная атака: " : "") + `Тревога в ${n} из ${t} областей.`,
+    lvl: ["", "спокойно", "обычно", "повышенно", "высоко", "критично"],
+    lvlLine: (l, n) => `Уровень угрозы в Чернигове: ${l}/5 — ${n}.`,
+    rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Уровень угрозы в Чернигове: ${l}/5 — ${n}.`,
+    why: { cityHurt: "Есть пострадавшие или погибшие в городе (24 ч).", heavyCity6: "Ракеты в направлении Чернигова (6 ч).", hit6: "Взрывы или попадания в городе (6 ч).", nationMajor: "Тревога почти по всей Украине.", nationHigh: "Тревога во многих областях.", alarmHigher: "Тревоги дольше, чем в последнее время.", massive: "Ночью массированная атака на Украину." },
+    advice: "Пожалуйста, будь осторожна и иди в укрытие при тревоге.",
   },
   de: {
     ok: "✓ Mir geht’s gut", status: "Status",
@@ -383,6 +393,11 @@ const TG_TEXT = {
     lastOk: (a) => `Letztes „Mir geht’s gut“: vor ${a}` + (a.endsWith(".") ? "" : "."), never: "In den letzten 24 Std. wurde noch nicht bestätigt.", tz: "Uhr (Kyjiwer Zeit)",
     min: "Min.", h: "Std.", app: "App",
     nation: (n, t, l) => (l === "major" ? "⚠️ Möglicher Großangriff: " : "") + `Alarm in ${n} von ${t} Oblasten.`,
+    lvl: ["", "ruhig", "normal", "erhöht", "hoch", "kritisch"],
+    lvlLine: (l, n) => `Gefahrenstufe Tschernihiw: ${l}/5 – ${n}.`,
+    rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Gefahrenstufe Tschernihiw: ${l}/5 – ${n}.`,
+    why: { cityHurt: "Verletzte oder Tote in der Stadt (24 Std.).", heavyCity6: "Raketen Richtung Tschernihiw (6 Std.).", hit6: "Explosionen oder Einschläge in der Stadt (6 Std.).", nationMajor: "Alarm in fast der ganzen Ukraine.", nationHigh: "Alarm in vielen Oblasten.", alarmHigher: "Längere Alarme als zuletzt.", massive: "Nachts Großangriff auf die Ukraine." },
+    advice: "Bitte vorsichtig sein und bei Alarm in den Schutzraum gehen.",
   },
 };
 const tgLang = (code) => (/^ru/.test(code || "") ? "ru" : /^de/.test(code || "") ? "de" : "uk");
@@ -415,6 +430,10 @@ async function tgStatus(env, T) {
   if (nationNow) lines.push(T.nation(nationNow.active, nationNow.total, nationNow.level));
   const d = last24(await readHist(env));
   if (d && d.complete) lines.push(T.day(d.hours, d.count, d.rel === "collect" ? "" : T.rel[d.rel]) + (d.base !== null ? " " + T.base(d.base, d.baseDays) : ""));
+  try {
+    const th = assessThreat(await kv(env).get("threat", "json"), d, nationNow);
+    if (th && th.ready) lines.push(T.lvlLine(th.level, T.lvl[th.level]));
+  } catch (e) {}
   const a = await kv(env).get("alive:main", "json");
   lines.push(a && a.at && Date.now() - Date.parse(a.at) < DAY ? T.lastOk(ago(T, Date.now() - Date.parse(a.at))) : T.never);
   lines.push(`${T.app}: ${SITE}`);
@@ -432,9 +451,13 @@ async function tgHandle(env, upd) {
     const r = await checkPin(env, text);
     if (r === "locked") return send(T.locked);
     if (r !== "ok") return send(T.wrong);
-    await kv(env).put("tgchat:" + chat, JSON.stringify({ t: Date.now() }));
+    await kv(env).put("tgchat:" + chat, JSON.stringify({ t: Date.now(), lang: tgLang(msg.from && msg.from.language_code) }));
     return send(T.welcome, tgKeyboard(T));
   }
+  try { // Sprache merken (für Warnungen)
+    const info = JSON.parse(known), l = tgLang(msg.from && msg.from.language_code);
+    if (info.lang !== l) await kv(env).put("tgchat:" + chat, JSON.stringify({ ...info, lang: l }));
+  } catch (e) {}
   const all = Object.values(TG_TEXT);
   if (all.some((x) => x.ok === text) || /^\/ok\b/.test(text)) {
     const now = await confirmAlive(env);
@@ -549,6 +572,193 @@ async function getNews(lang) {
   const data = { at: new Date().toISOString(), tg, news, sources: news.count || null };
   if (lists.some((l) => l.length) || news.length) NEWS_CACHE[key] = { t: Date.now(), data };
   return data;
+}
+
+// ---------- Lagebild: Telegram-Meldungen laufend auswerten ----------
+// Der Worker liest Luftwaffe, Suspilne Tschernihiw und Gebietsverwaltung mit (auch rückwirkend 8 Tage),
+// ordnet jede Meldung ein und speichert nur Zeitpunkt und Art (KV "threat").
+const OBL_RE = /Чернігів|Чернігов|Ніжин|Корюків|Новгород-Сівер|Семенівк|Остер|Городн|Козел|Прилук|Бахмач|Мен[уиа]\b|Сосниц|Ічн|Борзн|Носів|Сновськ|Короп|Батурин|Ріпк|Олишів|Куликів|Холм|Березн|Десн/;
+const CITY_RE = /Чернігів(?![а-яіїєґʼ'])|Чернігова|Чернігові|Черніговом/;
+const HEAVY_RE = /балістич|ракет|Бандероль|Кинджал|Іскандер|Калібр|крилат/i;
+const OUT_RE = /Київщин|на Київ|Бровари|Чорнобил|Полтавщин|Пирятин|Славутич|Згурів|Вишгород|Яготин|Красятич|Білорус|водосховищ/;
+const BOOM_RE = /чутно (ще )?вибух/i;
+const HIT_RE = /влучан|атакува|завда\S* удар|вдари\S* по|удар(у|ом)? по|наслідки атак|падіння\S* .{0,20}(БпЛА|дрон|ракет)|уламк|пошкодж|зруйнов|пожеж/i;
+const HURT_RE = /загину|загибл|поранен|постраждал|травмован|забрал\S* житт/i;
+const NOHURT_RE = /постраждалих (немає|нема|не має|уточнюють)|без постраждалих|обійшлося без|ніхто не постраждав/i;
+const NOT_RE = /дайджест|новини тижня|суд|вирок|меморіал|конкурс|бюджет|маршрут|автобус|попрощал|жалоб|кадри|облог|2022|пам.?ят|розслідуван|ЧИТАТИ|історі|репортаж|інтерв|орден|нагород|солдат|військовослужб|захисник/i;
+// Gewicht je Meldung für den Tageswert
+const W = { transit: 0.1, oblast: 0.25, city: 2, heavy: 1.5, heavyCity: 5, boom: 3, hit: 2, hurt: 4, cityHit: 5, cityHurt: 10 };
+
+function classifyAir(text) { // Luftwaffe: jede Zeile einzeln (eine Meldung nennt oft mehrere Gebiete)
+  if (/ЗБИТО|ПОДАВЛЕНО/.test(text)) return [];
+  const out = [];
+  for (const l of text.split(/\n+/)) {
+    if (!OBL_RE.test(l) || /^\W*Полтавщин|Полтавщині в р-ні Семенівки/.test(l)) continue;
+    const heavy = HEAVY_RE.test(l), city = CITY_RE.test(l) && !/з Чернігівщини|повз Чернігів/.test(l);
+    out.push(heavy ? (city ? "heavyCity" : "heavy") : city ? "city" : OUT_RE.test(l) ? "transit" : "oblast");
+  }
+  return out;
+}
+function classifyLocal(text) { // Suspilne / Gebietsverwaltung: Folgen von Angriffen
+  if (NOT_RE.test(text) || /Повітряних сил/.test(text) || text.length > 700) return null;
+  const city = CITY_RE.test(text);
+  if (BOOM_RE.test(text)) return city ? "boom" : null;
+  if (!HIT_RE.test(text) || !OBL_RE.test(text)) return null;
+  if (/аварі|планов|графік/i.test(text) && !/атак|удар|обстріл/i.test(text)) return null;
+  const hurt = HURT_RE.test(text) && !NOHURT_RE.test(text);
+  return city ? (hurt ? "cityHurt" : "cityHit") : hurt ? "hurt" : "hit";
+}
+function nightSummary(text) { // Morgenbilanz der Luftwaffe: Drohnen und Raketen landesweit
+  if (!/ЗБИТО|ПОДАВЛЕНО/.test(text) || !/У ніч|Упродовж/.test(text)) return null;
+  const head = text.split(/Повітряний напад|За попередніми/)[0];
+  const d = +((head.match(/(\d+)\s+ударн\S* БпЛА/) || [])[1] || 0);
+  let m = 0;
+  const word = { одн: 1, дв: 2, тр: 3, чотир: 4 };
+  for (const x of head.matchAll(/(\d+|одн\S+|дв\S+|тр\S+|чотир\S+|п.ят\S+)\s+(балістичн|крилат|керован|протикораб|зенітн)\S*\s+(\S+\s+)?ракет/g))
+    m += isNaN(+x[1]) ? word[Object.keys(word).find((k) => x[1].startsWith(k))] || 5 : +x[1];
+  return { d, m };
+}
+async function tgPage(name, before) {
+  const h = await fetchText("https://t.me/s/" + name + (before ? "?before=" + before : ""));
+  const out = [];
+  for (const p of h.split('<div class="tgme_widget_message_wrap').slice(1)) {
+    const id = +((p.match(/data-post="[^"/]+\/(\d+)"/) || [])[1] || 0);
+    const at = (p.match(/<time datetime="([^"]+)"/) || [])[1];
+    const m = p.match(/<div class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/);
+    if (!id || !at || !m) continue;
+    const text = unescapeHtml(m[1].replace(/<br\s*\/?>/gi, "\n").replace(/<i class="emoji"[^>]*>|<\/i>/g, "").replace(/<[^>]+>/g, "")).replace(/\n{3,}/g, "\n\n").trim();
+    if (text) out.push({ id, at: Date.parse(at), text });
+  }
+  return out;
+}
+const kyivDay = (t) => new Date(t).toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).slice(0, 10);
+function takePost(st, kind, p) {
+  if (kind === "airforce") {
+    for (const c of classifyAir(p.text)) st.ev.push([p.at, c]);
+    const n = nightSummary(p.text);
+    if (n && n.d) st.nights[kyivDay(p.at)] = [n.d, n.m];
+    return;
+  }
+  const c = classifyLocal(p.text);
+  if (!c) return;
+  // Dieselbe Nachricht wird oft mehrmals gepostet; mehrere Explosionen kurz hintereinander zählen einmal
+  const key = p.text.replace(/\s+/g, " ").slice(0, 60);
+  if (st.keys.some(([k, t]) => k === key && Math.abs(p.at - t) < 2 * DAY)) return;
+  st.keys.push([key, p.at]);
+  if (c === "boom" && st.ev.some(([t, x]) => x === "boom" && Math.abs(p.at - t) < 15 * 60000)) return;
+  st.ev.push([p.at, c]);
+}
+const THREAT_BACK = 8 * DAY;
+async function updateThreat(env, force) {
+  const st = (await kv(env).get("threat", "json")) || { ev: [], keys: [], nights: {}, last: {}, back: {}, done: {} };
+  const backfilling = TG_CHANNELS.some(([, k]) => !st.done[k]);
+  if (!force && !backfilling && new Date().getUTCMinutes() % 5 !== 0) return st;
+  let changed = false;
+  for (const [name, kind] of TG_CHANNELS) {
+    try {
+      // neue Meldungen seit dem letzten Lauf (bei vielen Meldungen mehrere Seiten zurück)
+      let page = await tgPage(name), pages = 1;
+      const fresh = [];
+      const last = st.last[kind] || 0;
+      while (page.length) {
+        fresh.push(...page.filter((p) => p.id > last));
+        const min = Math.min(...page.map((p) => p.id));
+        if (!last || min <= last + 1 || pages >= 4) break;
+        page = await tgPage(name, min); pages++;
+      }
+      if (fresh.length) {
+        for (const p of fresh) takePost(st, kind, p);
+        st.last[kind] = Math.max(last, ...fresh.map((p) => p.id));
+        if (!st.back[kind]) st.back[kind] = Math.min(...fresh.map((p) => p.id));
+        changed = true;
+      }
+      // rückwirkend auffüllen, ein paar Seiten pro Lauf
+      for (let i = 0; i < 3 && !st.done[kind] && st.back[kind]; i++) {
+        const old = await tgPage(name, st.back[kind]);
+        if (!old.length) { st.done[kind] = true; break; }
+        for (const p of old) takePost(st, kind, p);
+        st.back[kind] = Math.min(...old.map((p) => p.id));
+        if (Math.min(...old.map((p) => p.at)) < Date.now() - THREAT_BACK) st.done[kind] = true;
+        changed = true;
+      }
+    } catch (e) {}
+  }
+  const keep = Date.now() - KEEP_DAYS * DAY;
+  st.ev = st.ev.filter(([t]) => t > keep).sort((a, b) => a[0] - b[0]);
+  st.keys = st.keys.filter(([, t]) => t > Date.now() - 2 * DAY);
+  for (const d of Object.keys(st.nights)) if (d < kyivDay(keep)) delete st.nights[d];
+  if (changed) await kv(env).put("threat", JSON.stringify(st));
+  return st;
+}
+
+// Warnung bei Stufe 4/5: nur wenn die Stufe steigt, höchstens alle 12 Std. auf derselben Stufe
+async function threatAlert(env, th) {
+  const prev = (await kv(env).get("threatAlert", "json")) || { level: 0, at: 0 };
+  if (th.level <= 2 && prev.level) return kv(env).put("threatAlert", JSON.stringify({ level: 0, at: prev.at }));
+  if (th.level < 4 || (th.level <= prev.level && Date.now() - prev.at < 12 * 3600e3)) return;
+  await kv(env).put("threatAlert", JSON.stringify({ level: th.level, at: Date.now() }));
+  await kv(env).put("event", JSON.stringify({ kind: "threat", at: new Date().toISOString(), level: th.level, why: th.why }));
+  await pushAll(env);
+  if (!env.TG_TOKEN) return;
+  const list = await kv(env).list({ prefix: "tgchat:" });
+  for (const k of list.keys) {
+    let info = {};
+    try { info = JSON.parse((await kv(env).get(k.name)) || "{}"); } catch (e) {}
+    const T = TG_TEXT[info.lang || "uk"];
+    const text = [T.rise(th.level, T.lvl[th.level]), ...th.why.map((w) => T.why[w]).filter(Boolean), T.advice, `${T.app}: ${SITE}#news`].join("\n");
+    await tgCall(env, "sendMessage", { chat_id: k.name.slice(7), text, disable_web_page_preview: true });
+  }
+}
+// Lagestufe 1–5 aus Meldungen, Alarmdauer und landesweiter Lage
+const LEVEL_NAMES = ["", "calm", "normal", "raised", "high", "critical"];
+function windowCounts(ev, from, to) {
+  const c = Object.fromEntries(Object.keys(W).map((k) => [k, 0]));
+  let score = 0;
+  for (const [t, k] of ev) if (t > from && t <= to) { c[k]++; score += W[k]; }
+  c.score = Math.round(score * 10) / 10;
+  return c;
+}
+function dayLevel(c, base, night) {
+  const massive = night && (night[0] >= 300 || night[1] >= 20);
+  if (c.cityHurt) return 5;
+  if (c.heavyCity && (c.boom || c.cityHit || massive)) return 5;
+  if (c.cityHit || c.boom || c.hurt || c.heavyCity || massive || (base && c.score >= 2 * base)) return 4;
+  if (c.city >= 3 || c.heavy || (base && c.score >= 1.3 * base)) return 3;
+  if (base && c.score <= 0.6 * base && !c.city) return 1;
+  return 2;
+}
+function assessThreat(st, last24h, nation) {
+  if (!st || !st.ev) return null;
+  const now = Date.now();
+  const ready = TG_CHANNELS.every(([, k]) => st.done[k]);
+  const days = [];
+  for (let k = 0; k < BASE_DAYS; k++) days.push(windowCounts(st.ev, now - (k + 1) * DAY, now - k * DAY));
+  const nightOf = (k) => st.nights[kyivDay(now - k * DAY)] || null;
+  const prev = days.slice(1).map((d) => d.score).sort((a, b) => a - b);
+  const base = ready && prev.length ? Math.max(3, prev[Math.floor(prev.length / 2)]) : null; // Median der Vortage
+  const levels = days.map((d, k) => dayLevel(d, base, nightOf(k)));
+  const c = days[0], h6 = windowCounts(st.ev, now - 6 * 3600e3, now);
+  let level = levels[0];
+  const why = [];
+  if (c.cityHurt) why.push("cityHurt");
+  if (h6.heavyCity) { level = Math.max(level, 4); why.push("heavyCity6"); }
+  if (h6.boom || h6.cityHit) why.push("hit6");
+  if (nation && nation.level === "major") { level = Math.max(level, 4); why.push("nationMajor"); }
+  if (nation && nation.level === "high") { level = Math.max(level, 3); why.push("nationHigh"); }
+  if (last24h && last24h.rel === "higher") { level = Math.max(level, 3); why.push("alarmHigher"); }
+  if ((h6.boom || h6.cityHit) && nation && nation.level !== "normal") level = 5;
+  const n0 = nightOf(0);
+  if (n0 && (n0[0] >= 300 || n0[1] >= 20)) why.push("massive");
+  // Entwicklung: letzte 3 Tage gegen die 4 Tage davor
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const recent = avg(days.slice(0, 3).map((d) => d.score)), before = avg(days.slice(3).map((d) => d.score));
+  const trend = !ready ? null : recent >= before * 1.3 && recent - before >= 2 ? "up" : recent <= before * 0.75 && before - recent >= 2 ? "down" : "flat";
+  const lastOf = (k) => { for (let i = st.ev.length - 1; i >= 0; i--) if (k.includes(st.ev[i][1])) return new Date(st.ev[i][0]).toISOString(); return null; };
+  return {
+    level, name: LEVEL_NAMES[level], why, trend, base, ready, counts: c, h6,
+    days: days.map((d, k) => ({ ...d, level: levels[k], night: nightOf(k) })),
+    lastCity: lastOf(["city", "heavyCity"]), lastHit: lastOf(["boom", "cityHit", "cityHurt"]),
+  };
 }
 
 // ---------- Zugang: Code einmal pro Gerät, danach Geräte-Schlüssel ----------
@@ -674,12 +884,13 @@ export default {
     } catch (e) {
       return json({ error: "Quellen nicht erreichbar" }, 502);
     }
-    let hist = null, spans = null;
+    let hist = null, spans = null, threat = null;
     try { const h = await readHist(env); hist = last24(h); spans = alarms24(h); } catch (e) {}
     const nation = areas._nation || null;
     delete areas._nation;
+    try { if (kv(env)) threat = assessThreat(await kv(env).get("threat", "json"), hist, nation); } catch (e) {}
     const updated = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-    return json({ updated, source, areas, nation, last24h: hist, alarms24: spans });
+    return json({ updated, source, areas, nation, last24h: hist, alarms24: spans, threat });
   },
 
   async scheduled(event, env, ctx) {
@@ -690,6 +901,12 @@ export default {
       await kv(env).put("event", JSON.stringify({ kind: transition, at: new Date().toISOString(), scope: areas.chernihiv_city.scope || null }));
       await pushAll(env);
     }
+    // Lagebild aktualisieren; bei Anstieg auf Stufe 4 oder 5 per Telegram warnen
+    try {
+      const st = await updateThreat(env);
+      const th = assessThreat(st, last24(await readHist(env)), areas._nation || null);
+      if (th && th.ready) await threatAlert(env, th);
+    } catch (e) {}
     // Tageszusammenfassung um 8:00 Uhr Kyjiwer Zeit (einmal pro Tag)
     const kyiv = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }); // "2026-11-24 08:00:12"
     const [day, time] = kyiv.split(" ");
