@@ -478,6 +478,10 @@ const TG_CHANNELS = [
   ["chernigivskaODA", "oda"],        // В'ячеслав Чаус / Чернігівська ОВА (offiziell)
   ["suspilnechernihiv", "suspilne"], // Суспільне Чернігів (öffentlich-rechtlich)
 ];
+// Inoffizieller Beobachtungskanal (єРадар): nur Einschätzungen und Vorwarnungen, keine einzelnen Flugbewegungen.
+// Wird nur angezeigt, fließt nicht in die Gefahrenstufe ein.
+const MONITOR = "ERadarrua";
+const MONITOR_RE = /масован|комбінован|план(ує|ують)|готу(є|ють)|найближч|ймовірн|прогноз|Ту-95|Ту-160|Ту-22|МіГ-31|Калібр|носі[їй]|відмічено пуск|зліт|балістик|Циркон|Іскандер|KN-23/i;
 // Ukrainische Medien: nur bekannte, seriöse Quellen (Google News liefert sonst auch Fahrpläne, Sport, Werbung)
 const NEWS_UK_OK = /(^|\.)(suspilne\.media|ukrinform\.ua|che\.cn\.ua|cntime\.cn\.ua|cheline\.com\.ua|gorod\.cn\.ua|fakty\.com\.ua|5\.ua|pravda\.com\.ua|unian\.ua|rbc\.ua|nv\.ua|zn\.ua|hromadske\.ua|lb\.ua|liga\.net|tsn\.ua|24tv\.ua|censor\.net|radiosvoboda\.org|bbc\.com|kyivindependent\.com|interfax\.com\.ua|rubryka\.com|ua\.news)$/;
 const NEWS_UK_TOPIC = /атак|обстріл|удар|дрон|БпЛА|безпілот|ракет|тривог|вибух|загибл|поранен|світл|відключ|енерг|евакуац|ОВА|Чаус|шахед|балістик|комендант|ворог|ППО|укритт/i;
@@ -505,7 +509,7 @@ async function fetchText(url, extra = {}) {
   if (!r.ok) throw new Error(url + " " + r.status);
   return r.text();
 }
-async function tgPosts(name, kind) {
+async function tgPosts(name, kind, only) {
   const h = await fetchText("https://t.me/s/" + name);
   const parts = h.split('<div class="tgme_widget_message_wrap').slice(1);
   const out = [];
@@ -515,7 +519,7 @@ async function tgPosts(name, kind) {
     const m = p.match(/<div class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/);
     if (!id || !at || !m) continue;
     const text = unescapeHtml(m[1].replace(/<br\s*\/?>/gi, "\n").replace(/<i class="emoji"[^>]*>|<\/i>/g, "").replace(/<[^>]+>/g, "")).replace(/\n{3,}/g, "\n\n").trim();
-    if (text) out.push({ kind, text: text.slice(0, 1200), at: new Date(at).toISOString(), url: "https://t.me/" + id });
+    if (text && (!only || only(text))) out.push({ kind, text: text.slice(0, 1200), at: new Date(at).toISOString(), url: "https://t.me/" + id });
   }
   return out.slice(-8);
 }
@@ -574,6 +578,10 @@ async function getNews(lang) {
   const lists = await Promise.all(TG_CHANNELS.map(([n, k]) => tgPosts(n, k).catch(() => [])));
   const tg = {};
   TG_CHANNELS.forEach(([, k], i) => { tg[k] = lists[i].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, k === "airforce" ? 8 : 5); });
+  // Beobachter: Einschätzungen der letzten 3 Tage, ohne Wiederholungen und Kurzmeldungen
+  const mon = await tgPosts(MONITOR, "monitor", (x) => x.length >= 60 && MONITOR_RE.test(x)).catch(() => []);
+  tg.monitor = mon.filter((p, i) => Date.now() - Date.parse(p.at) < 3 * DAY && !mon.slice(i + 1).some((q) => q.text.replace(/\s+/g, " ").slice(0, 80) === p.text.replace(/\s+/g, " ").slice(0, 80)))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4);
   const news = await mediaNews(key).catch(() => []);
   const data = { at: new Date().toISOString(), tg, news, sources: news.count || null };
   if (lists.some((l) => l.length) || news.length) NEWS_CACHE[key] = { t: Date.now(), data };
