@@ -98,6 +98,8 @@ h3{font-size:1.1rem;font-weight:700}
 .quote{margin:8px 0 0;padding-top:12px;border-top:1px solid rgba(76,122,43,.25);display:flex;flex-direction:column;gap:4px}
 .quote blockquote{margin:0;font-family:var(--f-head);font-style:italic;font-size:1.02rem;line-height:1.45;color:var(--ink);opacity:.85}
 .quote figcaption{font-size:.82rem;color:var(--muted)}
+.now.bad .quote{border-top-color:rgba(179,38,30,.25)}
+.now.bad .quote blockquote{opacity:.7;font-size:.95rem}
 .now.bad .state{color:var(--bad)} .now.ok .state{color:var(--ok)} .now.warn .state{color:#8a5f00}
 
 .list{display:flex;flex-direction:column}
@@ -867,14 +869,14 @@ function renderQuote(show){
 function renderLive(){
   if(liveErr||!LIVE){
     $("stand").textContent=t("failed");$("nowState").textContent=t("stUnknown");$("nowCard").className="card now";$("nowSub").textContent="";
-    $("liveList").innerHTML="";renderQuote(false);renderDay(null);return;
+    $("liveList").innerHTML="";renderQuote(true);renderDay(null);return;
   }
   const age=Math.max(0,Math.round((Date.now()-new Date(LIVE.updated))/60000));
   $("stand").textContent=`${t("stand")} ${localTime(LIVE.updated)} · ${fmt(t("ago"),{n:age})}`+(!navigator.onLine?` · ${t("offline")}`:age>20?` · ${t("stale")}`:"");
   const c=LIVE.areas.chernihiv_city,s=stOf(c);
   $("nowCard").className="card now "+stCls(s);
   $("nowState").textContent=stTxt(s);
-  renderQuote(s==="clear");
+  renderQuote(true); // immer anzeigen, auch bei Alarm (dort dezenter, siehe CSS)
   renderDay(LIVE.last24h);
   if(alivePin())renderAlive();else renderTimeline();
   $("nowSub").textContent=(s==="alert"&&c.scope?t("scope")[c.scope]+" ":"")+(c&&c.since&&s==="alert"?`${t("since")} ${localTime(c.since)}`+(c.types&&c.types.includes("ARTILLERY")?` · ${t("typeART")}`:""):"");
