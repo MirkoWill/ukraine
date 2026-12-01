@@ -1307,6 +1307,55 @@ function assessThreat(st, last24h, nation, hist) {
   };
 }
 
+// ---------- Dashboard „Zahlen“ (/stats) ----------
+const ARRIVAL = Date.parse("2026-11-23T14:00:00Z"); // Ankunft in Tschernihiw (23.11., ca. 16 Uhr Kyjiw)
+function kyivOffset(t) { // ms, Kyjiw gegenüber UTC
+  const s = new Date(t).toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).replace(" ", "T") + "Z";
+  return Math.round((Date.parse(s) - t) / 900000) * 900000;
+}
+function kyivMidnight(t) { const off = kyivOffset(t); return Math.floor((t + off) / DAY) * DAY - off; }
+async function buildStats(env) {
+  const now = Date.now(), hist = await readHist(env), st = (await kv(env).get("threat3", "json")) || {};
+  const spans = hist ? hist.done.concat(hist.open !== null ? [[hist.open, now]] : []) : [];
+  const cover = hist ? hist.cover || hist.start : now;
+  const mid = kyivMidnight(now);
+  // Kalendertage (Kyjiw), heute zuerst: Alarmstunden, Anzahl, längster Alarm, Stundenraster (Minuten je Stunde)
+  const days = [];
+  for (let k = 0; k < 14; k++) {
+    const a = mid - k * DAY, b = Math.min(a + DAY, now);
+    if (a + DAY <= cover) break;
+    const [h, c] = alarmHours(spans, Math.max(a, cover), b);
+    let longest = 0;
+    for (const [x, y] of spans) if (y > a && x < b) longest = Math.max(longest, Math.min(y, b) - Math.max(x, a));
+    const hours = [];
+    for (let i = 0; i < 24; i++) {
+      const ha = a + i * 3600e3, hb = ha + 3600e3;
+      hours.push(ha >= now || hb <= cover ? null : Math.round(alarmHours(spans, ha, Math.min(hb, now))[0] * 60));
+    }
+    const ev = windowCounts(st.ev || [], a, b);
+    days.push({ day: kyivDay(a + 3600e3), alarmH: Math.round(h * 10) / 10, alarms: c, longestMin: Math.round(longest / 60000), hours, partial: a < cover,
+      ev: { city: ev.city + ev.heavyCity, boom: ev.boom, cityHit: ev.cityHit + ev.cityHurt, cityHurt: ev.cityHurt, hit: ev.hit, hurt: ev.hurt, killed: ev.killed, oblast: ev.oblast, transit: ev.transit, heavy: ev.heavy } });
+  }
+  // seit Ankunft
+  const [sh, sc] = alarmHours(spans, Math.max(ARRIVAL, cover), now);
+  const sinceDays = (now - ARRIVAL) / DAY;
+  // landesweit: Drohnen und Raketen je Nacht/Tag (Bilanz der Luftwaffe)
+  const nights = Object.entries(st.nights || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-14).map(([d, v]) => ({ day: d, d: v[0], m: v[1], massive: v[0] >= 300 || v[1] >= 20 }));
+  return {
+    at: new Date(now).toISOString(),
+    since: { from: new Date(ARRIVAL).toISOString(), alarms: sc, alarmH: Math.round(sh), days: Math.floor(sinceDays), complete: cover <= ARRIVAL },
+    days, nights, snaps: (await kv(env).get("snaps", "json")) || [],
+  };
+}
+// stündliche Momentaufnahme von Stufe und Prognose (für Verlauf und spätere Trefferquote)
+async function snapshot(env, th, nation, cityAlert) {
+  const hour = Math.floor(Date.now() / 3600e3);
+  const s = (await kv(env).get("snaps", "json")) || [];
+  if (s.length && s[s.length - 1].h === hour) return;
+  s.push({ h: hour, l: th.level, b: th.levelBase, f: th.forecast ? th.forecast.level : null, a: th.air ? AIR_RANK[th.air.phase] || 0 : 0, n: nation ? nation.active : null, c: cityAlert ? 1 : 0 });
+  await kv(env).put("snaps", JSON.stringify(s.filter((x) => x.h > hour - 14 * 24)));
+}
+
 // ---------- Zugang: Code einmal pro Gerät, danach Geräte-Schlüssel ----------
 const PIN_FAIL_MAX = 20; // Fehlversuche insgesamt je Stunde (begrenzt auch die KV-Schreibvorgänge)
 async function checkPin(env, p) {
@@ -1337,6 +1386,10 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: HEADERS });
     const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
 
+    if (path === "/stats") {
+      if (!kv(env)) return json({ error: "Kein KV-Speicher verbunden" }, 503);
+      return json(await buildStats(env), 200, { "cache-control": "public, max-age=120" });
+    }
     if (path === "/news") {
       const lang = new URL(request.url).searchParams.get("lang");
       return json(await getNews(lang), 200, { "cache-control": "public, max-age=60" });
@@ -1454,6 +1507,7 @@ export default {
       const th = assessThreat(st, last24(hh), areas._nation || null, hh);
       if (th && th.ready) await threatAlert(env, th);
       if (th) await airDigest(env, st, th.air);
+      if (th && th.ready && new Date().getUTCMinutes() < 5) await snapshot(env, th, areas._nation || null, areas.chernihiv_city.status === "alert");
       // Abend- und Morgen-Lage (je einmal am Tag)
       const [kd, kt] = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).split(" ");
       for (const [kind, from] of [["eve", "20:00"], ["morn", "08:00"]]) {
