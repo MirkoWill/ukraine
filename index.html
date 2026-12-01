@@ -1182,7 +1182,7 @@ $("modeSeg").onclick=e=>{const b=e.target.closest("button");if(b){mode=b.dataset
 $("dep").onchange=e=>{dep=+e.target.value;renderPlan()};
 window.addEventListener("hashchange",route);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadLive();loadAlive()}});
-setInterval(()=>{loadLive();loadAlive();if(!document.hidden&&(view==="news"||Date.now()-newsAt>110*1000))loadNews()},60000);
+setInterval(()=>{loadLive();loadAlive();if(!document.hidden&&(view==="news"||acuteLevel()>=4||Date.now()-newsAt>110*1000))loadNews(acuteLevel()>=4)},60000);
 
 window.addEventListener("online",loadLive);window.addEventListener("offline",()=>{if(LIVE)renderLive()});
 /* ---------- Zugangscode für die ganze Seite (geprüft im Worker, einmal pro Handy) ---------- */
