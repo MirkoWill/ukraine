@@ -340,21 +340,30 @@ async function pushAll(env, want = () => true) {
 
 // ---------- „Mir geht’s gut“ ----------
 // { at: letzte Bestätigung, list: alle Bestätigungen der letzten 24 Stunden }
-async function confirmAlive(env) {
+// kind: "ok" (Mir geht's gut) oder "shelter" (Ich bin im Schutzraum). Beides zählt als Lebenszeichen.
+async function confirmAlive(env, kind = "ok") {
   const last = await kv(env).get("alive:main", "json");
-  if (last && Date.now() - Date.parse(last.at) < 5000) return last;
+  if (last && Date.now() - Date.parse(last.at) < 5000 && (last.kind || "ok") === kind) return last;
   const at = new Date().toISOString();
   const list = ((last && last.list) || (last && last.at ? [last.at] : []))
     .filter((x) => Date.now() - Date.parse(x) < DAY).concat(at);
-  const now = { at, list };
+  const now = { at, list, kind, shelterAt: kind === "shelter" ? at : null, note: (last && last.note) || null };
   await kv(env).put("alive:main", JSON.stringify(now));
   return now;
+}
+// Nachricht aus dem Bot („💬 …“ oder „/note …“), wird oben in der App angezeigt (24 Std.)
+async function saveNote(env, text) {
+  const last = (await kv(env).get("alive:main", "json")) || {};
+  last.note = { x: text.slice(0, 300), at: new Date().toISOString() };
+  await kv(env).put("alive:main", JSON.stringify(last));
 }
 
 // ---------- Telegram-Bot ----------
 const TG_TEXT = {
   uk: {
     ok: "✓ Зі мною все гаразд", status: "Статус",
+    shelter: "🛡 Я в укритті", shelterApp: (t) => `🛡 Застосунок: «Я в укритті» о ${t} (за Києвом).`, shelterBot: (t) => `🛡 «Я в укритті» о ${t} (за Києвом).`,
+    okApp: (t) => `✓ Застосунок: «Зі мною все гаразд» о ${t} (за Києвом).`, noteSaved: "💬 Повідомлення показується вгорі в застосунку (24 год).", okBot: (t) => `✓ «Зі мною все гаразд» о ${t} (за Києвом).`,
     askCode: "Будь ласка, введіть код доступу.", wrong: "Код неправильний.", locked: "Забагато спроб. Спробуйте через годину.",
     welcome: "Готово. Кнопка «✓ Зі мною все гаразд» підтверджує, що все гаразд. «Статус» показує ситуацію в Чернігові.",
     confirmed: (t) => `✓ Підтверджено о ${t} (за Києвом).`,
@@ -389,6 +398,8 @@ const TG_TEXT = {
   },
   ru: {
     ok: "✓ Со мной всё в порядке", status: "Статус",
+    shelter: "🛡 Я в укрытии", shelterApp: (t) => `🛡 Приложение: «Я в укрытии» в ${t} (по Киеву).`, shelterBot: (t) => `🛡 «Я в укрытии» в ${t} (по Киеву).`,
+    okApp: (t) => `✓ Приложение: «Со мной всё в порядке» в ${t} (по Киеву).`, noteSaved: "💬 Сообщение показывается вверху в приложении (24 ч).", okBot: (t) => `✓ «Со мной всё в порядке» в ${t} (по Киеву).`,
     askCode: "Пожалуйста, введите код доступа.", wrong: "Неверный код.", locked: "Слишком много попыток. Попробуйте через час.",
     welcome: "Готово. Кнопка «✓ Со мной всё в порядке» подтверждает, что всё хорошо. «Статус» показывает ситуацию в Чернигове.",
     confirmed: (t) => `✓ Подтверждено в ${t} (по Киеву).`,
@@ -423,6 +434,8 @@ const TG_TEXT = {
   },
   de: {
     ok: "✓ Mir geht’s gut", status: "Status",
+    shelter: "🛡 Ich bin im Schutzraum", shelterApp: (t) => `🛡 App: „Ich bin im Schutzraum“ um ${t} Uhr (Kyjiwer Zeit).`, shelterBot: (t) => `🛡 „Ich bin im Schutzraum“ um ${t} Uhr (Kyjiwer Zeit).`,
+    okApp: (t) => `✓ App: „Mir geht’s gut“ um ${t} Uhr (Kyjiwer Zeit).`, noteSaved: "💬 Die Nachricht steht jetzt oben in der App (24 Std.).", okBot: (t) => `✓ „Mir geht’s gut“ um ${t} Uhr (Kyjiwer Zeit).`,
     askCode: "Bitte den Zugangscode eingeben.", wrong: "Der Code stimmt nicht.", locked: "Zu viele Versuche. Bitte in einer Stunde noch einmal.",
     welcome: "Fertig. Der Knopf „✓ Mir geht’s gut“ bestätigt, dass alles in Ordnung ist. „Status“ zeigt die Lage in Tschernihiw.",
     confirmed: (t) => `✓ Bestätigt um ${t} Uhr (Kyjiwer Zeit).`,
@@ -467,7 +480,7 @@ async function tgCall(env, method, body) {
   return r.json().catch(() => ({}));
 }
 function tgKeyboard(T) {
-  return { keyboard: [[{ text: T.ok }], [{ text: T.status }]], resize_keyboard: true, is_persistent: true };
+  return { keyboard: [[{ text: T.ok }], [{ text: T.shelter }, { text: T.status }]], resize_keyboard: true, is_persistent: true };
 }
 function ago(T, ms) {
   const m = Math.max(0, Math.floor(ms / 60000));
@@ -519,7 +532,18 @@ async function tgHandle(env, upd) {
   const all = Object.values(TG_TEXT);
   if (all.some((x) => x.ok === text) || /^\/ok\b/.test(text)) {
     const now = await confirmAlive(env);
+    await tgBroadcast(env, (X) => X.okBot(kyivTime(now.at)), chat); // die anderen erfahren es
     return send(T.confirmed(kyivTime(now.at)), tgKeyboard(T));
+  }
+  if (all.some((x) => x.shelter === text) || /^\/shelter\b/.test(text)) {
+    const now = await confirmAlive(env, "shelter");
+    await tgBroadcast(env, (X) => X.shelterBot(kyivTime(now.at)));
+    return;
+  }
+  const note = text.match(/^(?:💬|\/note|\/notiz)\s*(.+)$/su);
+  if (note && note[1].trim()) {
+    await saveNote(env, note[1].trim());
+    return send(T.noteSaved, tgKeyboard(T));
   }
   return send(await tgStatus(env, T), tgKeyboard(T));
 }
@@ -654,10 +678,26 @@ async function getNews(lang) {
   tg.monitor = mon.filter((p, i) => Date.now() - Date.parse(p.at) < 3 * DAY && !mon.slice(i + 1).some((q) => q.text.replace(/\s+/g, " ").slice(0, 80) === p.text.replace(/\s+/g, " ").slice(0, 80)))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4);
   const news = await mediaNews(key).catch(() => []);
+  // Stromplan (Grafik der Abschaltungen) von Tschernihiwoblenerho, neueste der letzten 24 Std.
+  const power = await (async () => {
+    try {
+      const h = await fetchText("https://t.me/s/chernigivoblenergo");
+      let best = null;
+      for (const p of h.split('<div class="tgme_widget_message_wrap').slice(1)) {
+        const id = (p.match(/data-post="([^"]+)"/) || [])[1], at = (p.match(/<time datetime="([^"]+)"/) || [])[1];
+        const img = (p.match(/tgme_widget_message_photo_wrap[^>]*background-image:url\('(https:\/\/cdn\d?\.telesco\.pe\/file\/[^']+)'\)/) || [])[1];
+        const m = p.match(/<div class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/);
+        const text = m ? unescapeHtml(m[1].replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")).trim() : "";
+        if (!id || !at || !/ГПВ|графік|відключен|знеструм/i.test(text) || Date.now() - Date.parse(at) > DAY) continue;
+        best = { at: new Date(at).toISOString(), img: img || null, url: "https://t.me/" + id, text: text.slice(0, 600) };
+      }
+      return best;
+    } catch (e) { return null; }
+  })();
   // je Kanal nur die neueste Karte
   const maps = (await Promise.all(MAP_CHANNELS.map(([n, l]) => mapPosts(n, l).then((L) => L.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 1)).catch(() => [])))).flat()
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const data = { at: new Date().toISOString(), tg, maps, news, sources: news.count || null };
+  const data = { at: new Date().toISOString(), tg, maps, power, news, sources: news.count || null };
   if (lists.some((l) => l.length) || news.length) NEWS_CACHE[key] = { t: Date.now(), data };
   return data;
 }
@@ -1150,9 +1190,10 @@ async function tgChatSave(env, chat, lang) {
   idx.push({ id: String(chat), lang });
   await kv(env).put("tgchats", JSON.stringify(idx));
 }
-async function tgBroadcast(env, make) {
+async function tgBroadcast(env, make, except) {
   if (!env.TG_TOKEN) return;
   for (const c of await tgChats(env)) {
+    if (except && String(except) === c.id) continue;
     await tgCall(env, "sendMessage", { chat_id: c.id, text: make(TG_TEXT[c.lang] || TG_TEXT.uk), disable_web_page_preview: true });
   }
 }
@@ -1440,9 +1481,19 @@ export default {
       const nostore = { "cache-control": "no-store" };
       if (!(await tokenOk(env, request))) return json({ error: "Gerät nicht freigeschaltet" }, 401, nostore);
       // { at: letzte Bestätigung, list: alle Bestätigungen der letzten 24 Stunden }
-      if (request.method === "POST") return json(await confirmAlive(env), 200, nostore);
+      if (request.method === "POST") {
+        let kind = "ok";
+        try { const b = await request.json(); if (b && b.kind === "shelter") kind = "shelter"; } catch (e) {}
+        const prev = await kv(env).get("alive:main", "json");
+        const r = await confirmAlive(env, kind);
+        // per Telegram melden (nicht doppelt innerhalb von 2 Min.)
+        if (!(prev && (prev.kind || "ok") === kind && Date.now() - Date.parse(prev.at) < 120e3))
+          await tgBroadcast(env, (T) => (kind === "shelter" ? T.shelterApp : T.okApp)(kyivTime(r.at)));
+        return json(r, 200, nostore);
+      }
       const last = await kv(env).get("alive:main", "json");
       if (last && last.list) last.list = last.list.filter((x) => Date.now() - Date.parse(x) < DAY);
+      if (last && last.note && Date.now() - Date.parse(last.note.at) > DAY) last.note = null;
       return json(last || {}, 200, nostore);
     }
     if (path === "/event") {
