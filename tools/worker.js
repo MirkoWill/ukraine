@@ -774,6 +774,7 @@ async function updateThreat(env, force) {
         }
       }
       if (kind === "airforce") for (const p of fresh) if (Date.now() - p.at < 6 * 3600e3) takeDest(st, p);
+      if (kind === "suspilne" || kind === "oda") for (const p of fresh) takeCity(st, kind, p);
       if (fresh.length) {
         for (const p of fresh) takePost(st, kind, p);
         st.last[kind] = Math.max(last, ...fresh.map((p) => p.id));
@@ -791,6 +792,23 @@ async function updateThreat(env, force) {
       }
     } catch (e) {}
   }
+  // erster Lauf: Stadt-Meldungen der letzten Stunden nachlesen
+  if (!st.cityInit) {
+    for (const [name, src] of [["suspilnechernihiv", "suspilne"], ["chernigivskaODA", "oda"], ["kpszsu", "af"], [MONITOR, "mon"]]) {
+      try {
+        let page = await tgPage(name);
+        for (let i = 0; i < (src === "af" ? 4 : 2) && page.length; i++) {
+          for (const p of page) takeCity(st, src, p);
+          page = await tgPage(name, Math.min(...page.map((p) => p.id)));
+        }
+      } catch (e) {}
+    }
+    st.cityInit = true;
+  }
+  // Stadtrat und Stromversorger (alle 5 Min.)
+  for (const [name, src] of CITY_CHANNELS) {
+    try { for (const p of await tgPage(name)) takeCity(st, src, p); } catch (e) {}
+  }
   const keep = Date.now() - KEEP_DAYS * DAY;
   st.ev = st.ev.filter(([t]) => t > keep).sort((a, b) => a[0] - b[0]);
   st.keys = st.keys.filter(([, t]) => t > Date.now() - 2 * DAY);
@@ -799,6 +817,69 @@ async function updateThreat(env, force) {
   return st;
 }
 
+
+// ---------- Lagebild Stadt Tschernihiw ----------
+// Alle Meldungen, die die Stadt selbst betreffen: Ziel Stadt (Luftwaffe/Beobachter), Explosionen und Einschläge
+// (Suspilne/Gebietsverwaltung), Strom (Чернігівобленерго), Hinweise der Stadt (Stadtrat). 24 Std., mit Text.
+const CITY_CHANNELS = [["chernihivrada", "rada"], ["chernigivoblenergo", "energo"]];
+const POWER_RE = /знеструм|відключен|ГПВ|графік\S* (погодинн|відключ)|електропостач|світл[оа]? (немає|відсутн|повернул)/i;
+const CITY_INFO_RE = /укритт|тривог|атак|пошкодж|сирен|ліквідац|наслідк|незламн|водопостач|тепло|опален|евакуац|зупинк\S* транспорт|тролейбус|автобус\S* не/i;
+function cityItems(text, src) {
+  const out = [];
+  if (src === "energo") {
+    if (POWER_RE.test(text) && (CITY_RE.test(text) || /ГПВ|графік|черг/i.test(text))) out.push({ k: "power", x: text });
+    return out;
+  }
+  if (src === "rada") {
+    if (POWER_RE.test(text)) out.push({ k: "power", x: text });
+    else if (CITY_INFO_RE.test(text)) out.push({ k: "info", x: text });
+    return out;
+  }
+  if (src === "af" || src === "mon") { // Flugbewegungen: nur die Zeilen mit der Stadt
+    if (/ЗБИТО|ПОДАВЛЕНО/.test(text)) return out;
+    for (const l of text.split(/\n+/)) {
+      // nur echte Bewegungsangaben zur Stadt („на/повз/курсом на Чернігів“), keine Erwähnungen in Texten
+      if (l.length > 200 || KAB_RE.test(l) || !/(на|повз|напрямку|курсом на|над|районі|біля|до|через)\s+(м\.\s*)?Черніг(ів|ова|ові|овом)(?![а-яіїєґʼ'])/i.test(l)) continue;
+      const missile = /ракет|Калібр|крилат|балісти|швидкісн|Бандерол|Іскандер/i.test(l);
+      if (missile || /БпЛА|дрон|Шахед|Гербер|Герань|безпілот/i.test(l)) out.push({ k: "toward", m: missile ? 1 : 0, x: l });
+    }
+    return out;
+  }
+  // Suspilne / Gebietsverwaltung
+  if (!CITY_RE.test(text) || /Повітряних сил/.test(text)) return out;
+  const c = classifyLocal(text);
+  if (c === "boom") out.push({ k: "boom", x: text });
+  else if (c === "cityHit" || c === "cityHurt") out.push({ k: "impact", h: c === "cityHurt" ? 1 : 0, x: text });
+  else if (POWER_RE.test(text) && !NOT_RE.test(text)) out.push({ k: "power", x: text });
+  return out;
+}
+function takeCity(st, src, p) {
+  st.city = st.city || [];
+  if (Date.now() - p.at > DAY || st.city.some((c) => c.id === src + p.id)) return false;
+  const its = cityItems(p.text, src);
+  its.forEach((it, i) => st.city.push({ id: src + p.id + (i ? "_" + i : ""), t: p.at, src, k: it.k, m: it.m || 0, h: it.h || 0, x: it.x.replace(/\s+/g, " ").slice(0, 240) }));
+  if (!its.length) return false;
+  st.city = st.city.filter((c) => c.t > Date.now() - DAY).sort((a, b) => a.t - b.t).slice(-80);
+  return true;
+}
+const normText = (s) => s.toLowerCase().replace(/[^а-яіїєґa-z0-9]+/g, "");
+function sameText(a, b) { const x = normText(a), y = normText(b); return x.includes(y.slice(0, 40)) || y.includes(x.slice(0, 40)); }
+function assessCity(st) {
+  const C = ((st && st.city) || []).filter((c) => c.t > Date.now() - DAY);
+  const iso = (c) => c && { at: new Date(c.t).toISOString(), src: c.src, k: c.k, m: c.m, h: c.h, x: c.x };
+  const toward6 = C.filter((c) => c.k === "toward" && c.t > Date.now() - 6 * 3600e3);
+  const impacts = C.filter((c) => c.k === "boom" || c.k === "impact");
+  const power = C.filter((c) => c.k === "power");
+  return {
+    toward6: toward6.length, towardMissiles6: toward6.filter((c) => c.m).length, lastToward: iso(toward6[toward6.length - 1]),
+    impacts24: impacts.length, hurt24: impacts.filter((c) => c.h).length, lastImpact: iso(impacts[impacts.length - 1]),
+    power: iso(power[power.length - 1]),
+    // Zeitleiste: alles außer oblastweiten Strom-Fahrplänen; gleiche Texte (Stadtrat/Versorger/Suspilne) nur einmal
+    items: C.filter((c) => c.k !== "power" || CITY_RE.test(c.x) || c === power[power.length - 1])
+      .filter((c, i, A) => !A.slice(i + 1).some((d) => sameText(c.x, d.x)))
+      .slice(-12).reverse().map(iso),
+  };
+}
 
 // ---------- Akute Luftlage: Phasen eines Raketenangriffs (jede Minute) ----------
 // Quellen: Luftwaffe (offiziell) und єРадар (inoffiziell, meldet Bomber oft früher).
@@ -862,6 +943,7 @@ async function airScan(st) {
         // nur im Speicher ergänzen; gespeichert wird mit dem 5-Minuten-Lauf (Schreiblimit von Cloudflare)
         for (const p of page) if (Date.now() - p.at < 6 * 3600e3) takeDest(st, p);
       }
+      for (const p of page) if (takeCity(st, src, p)) changed = true;
       for (const p of page) {
         if (Date.now() - p.at > 6 * 3600e3) continue;
         let it = airItem(p.text, src);
@@ -1090,7 +1172,7 @@ function assessThreat(st, last24h, nation) {
     prep: m72.prep, strong: m72.prepStrong, bombers: m72.bombers, sinceMassive, score: fscore,
   };
   return {
-    level, levelBase, name: LEVEL_NAMES[level], why, trend, base, ready, counts: c, h6, warn, air, forecast, dest: assessDest(st), at: st.at ? new Date(st.at).toISOString() : null, warnAt: strat.length ? new Date(strat[strat.length - 1]).toISOString() : null, massive,
+    level, levelBase, name: LEVEL_NAMES[level], why, trend, base, ready, counts: c, h6, warn, air, forecast, dest: assessDest(st), city: assessCity(st), at: st.at ? new Date(st.at).toISOString() : null, warnAt: strat.length ? new Date(strat[strat.length - 1]).toISOString() : null, massive,
     days: days.map((d, k) => ({ ...d, level: levels[k], night: nightOf(k) })),
     lastCity: lastOf(["city", "heavyCity"]), lastHit: lastOf(["boom", "cityHit", "cityHurt"]),
   };
