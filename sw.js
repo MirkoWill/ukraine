@@ -6,7 +6,7 @@
 
 const WORKER = "https://ukraine-alarm.plain-paper-0d28.workers.dev";
 const ICON = "icons/icon-192.png";
-const CACHE = "app-v6";
+const CACHE = "app-v7";
 const LIVE_CACHE = "live";
 const APP = [
   "./", "index.html", "manifest.webmanifest", "fonts/fonts.css", "data/stats.json",
@@ -50,6 +50,7 @@ const TEXT = {
     threat: (l) => `Рівень загрози в Чернігові: ${l}/5 — ${l >= 5 ? "критично" : "високо"}`,
     threatBody: "Будь ласка, будь обережна. Подробиці в розділі «Новини».",
     fc: "Прогноз: масована атака ймовірна", fcBody: "Найближчими днями. Заряди телефон і павербанк.",
+    air: { bombers: "Бомбардувальники в повітрі", launched: "Пуски ракет", ballisticNorth: "Балістика з півночі", missilesNorth: "Ракети над Чернігівщиною" },
     warn: "Попередження: пуски ракет", warnBody: "Ракети можуть долетіти за 1–3 години. При тривозі одразу в укриття.",
   },
   ru: {
@@ -67,6 +68,7 @@ const TEXT = {
     threat: (l) => `Уровень угрозы в Чернигове: ${l}/5 — ${l >= 5 ? "критично" : "высоко"}`,
     threatBody: "Пожалуйста, будь осторожна. Подробности в разделе «Новости».",
     fc: "Прогноз: массированная атака вероятна", fcBody: "В ближайшие дни. Заряди телефон и павербанк.",
+    air: { bombers: "Бомбардировщики в воздухе", launched: "Пуски ракет", ballisticNorth: "Баллистика с севера", missilesNorth: "Ракеты над Черниговщиной" },
     warn: "Предупреждение: пуски ракет", warnBody: "Ракеты могут долететь за 1–3 часа. При тревоге сразу в укрытие.",
   },
   de: {
@@ -84,6 +86,7 @@ const TEXT = {
     threat: (l) => `Gefahrenstufe Tschernihiw: ${l}/5 – ${l >= 5 ? "kritisch" : "hoch"}`,
     threatBody: "Bitte vorsichtig sein. Einzelheiten im Reiter „News“.",
     fc: "Ausblick: Großangriff wahrscheinlich", fcBody: "In den nächsten Tagen. Telefon und Powerbank laden.",
+    air: { bombers: "Bomber in der Luft", launched: "Raketen gestartet", ballisticNorth: "Ballistische Raketen aus dem Norden", missilesNorth: "Raketen über der Oblast Tschernihiw" },
     warn: "Vorwarnung: Raketenstarts", warnBody: "Raketen können in 1–3 Stunden eintreffen. Bei Alarm sofort in den Schutzraum.",
   },
 };
@@ -179,7 +182,7 @@ self.addEventListener("push", (event) => {
       title = T.fc;
       body = T.fcBody;
     } else if (fresh && ev.kind === "warn") {
-      title = T.warn;
+      title = (ev.phase && T.air[ev.phase]) || T.warn;
       body = T.warnBody;
     } else {
       title = T.test;

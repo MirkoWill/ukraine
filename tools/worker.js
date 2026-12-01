@@ -358,6 +358,8 @@ const TG_TEXT = {
     rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Рівень загрози в Чернігові: ${l}/5 — ${n}.`,
     why: { cityHurt: "Є постраждалі або загиблі в місті (24 год).", heavyCity6: "Ракети в напрямку Чернігова (6 год).", hit6: "Вибухи або влучання в місті (6 год).", nationMajor: "Тривога майже по всій Україні.", nationHigh: "Тривога в багатьох областях.", alarmHigher: "Тривоги довші, ніж останнім часом.", massive: "Уночі масована атака на Україну." },
     advice: "Будь ласка, будь обережна і йди в укриття при тривозі.",
+    air: { bombers: "⚠️ Стратегічна авіація в повітрі: ракетна атака можлива за 1–3 години, також на Чернігів. Тримай телефон поруч, при тривозі — одразу в укриття.", launched: "🔴 Відмічено пуски ракет. Вони можуть долетіти до Чернігова за 1–2 години. При тривозі — одразу в укриття і залишатися там до відбою.", ballisticNorth: "🔴 Загроза балістики з півночі (Брянськ/Курськ). Ракета долітає за кілька хвилин — одразу в укриття!", missilesNorth: "🔴 Ракети над Чернігівщиною. Одразу в укриття!" },
+    srcName: { af: "Повітряні сили", mon: "Монітори (неофіційно)" },
     fc: "🟠 Прогноз: масована атака найближчими днями ймовірна.",
     fcBody: "Монітори повідомляють, що Росія завершує підготовку. Будь ласка, заряди телефон і павербанк, приготуй воду та теплі речі, при тривозі одразу йди в укриття.",
     warn: "⚠️ Попередження: у повітрі стратегічна авіація або відмічено пуски ракет.",
@@ -382,6 +384,8 @@ const TG_TEXT = {
     rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Уровень угрозы в Чернигове: ${l}/5 — ${n}.`,
     why: { cityHurt: "Есть пострадавшие или погибшие в городе (24 ч).", heavyCity6: "Ракеты в направлении Чернигова (6 ч).", hit6: "Взрывы или попадания в городе (6 ч).", nationMajor: "Тревога почти по всей Украине.", nationHigh: "Тревога во многих областях.", alarmHigher: "Тревоги дольше, чем в последнее время.", massive: "Ночью массированная атака на Украину." },
     advice: "Пожалуйста, будь осторожна и иди в укрытие при тревоге.",
+    air: { bombers: "⚠️ Стратегическая авиация в воздухе: ракетная атака возможна через 1–3 часа, в том числе на Чернигов. Держи телефон рядом, при тревоге — сразу в укрытие.", launched: "🔴 Отмечены пуски ракет. Они могут долететь до Чернигова за 1–2 часа. При тревоге — сразу в укрытие и оставаться там до отбоя.", ballisticNorth: "🔴 Угроза баллистики с севера (Брянск/Курск). Ракета долетает за несколько минут — сразу в укрытие!", missilesNorth: "🔴 Ракеты над Черниговщиной. Сразу в укрытие!" },
+    srcName: { af: "Воздушные силы", mon: "Мониторы (неофициально)" },
     fc: "🟠 Прогноз: массированная атака в ближайшие дни вероятна.",
     fcBody: "Мониторы сообщают, что Россия завершает подготовку. Пожалуйста, заряди телефон и павербанк, приготовь воду и тёплые вещи, при тревоге сразу иди в укрытие.",
     warn: "⚠️ Предупреждение: в воздухе стратегическая авиация или отмечены пуски ракет.",
@@ -406,6 +410,8 @@ const TG_TEXT = {
     rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Gefahrenstufe Tschernihiw: ${l}/5 – ${n}.`,
     why: { cityHurt: "Verletzte oder Tote in der Stadt (24 Std.).", heavyCity6: "Raketen Richtung Tschernihiw (6 Std.).", hit6: "Explosionen oder Einschläge in der Stadt (6 Std.).", nationMajor: "Alarm in fast der ganzen Ukraine.", nationHigh: "Alarm in vielen Oblasten.", alarmHigher: "Längere Alarme als zuletzt.", massive: "Nachts Großangriff auf die Ukraine." },
     advice: "Bitte vorsichtig sein und bei Alarm in den Schutzraum gehen.",
+    air: { bombers: "⚠️ Langstreckenbomber in der Luft: Raketenangriff in 1–3 Stunden möglich, auch auf Tschernihiw. Telefon in der Nähe lassen, bei Alarm sofort in den Schutzraum.", launched: "🔴 Raketenstarts gemeldet. Raketen können Tschernihiw in 1–2 Stunden erreichen. Bei Alarm sofort in den Schutzraum und bis zur Entwarnung bleiben.", ballisticNorth: "🔴 Ballistische Raketen aus dem Norden (Brjansk/Kursk) möglich. Flugzeit nur Minuten – sofort in den Schutzraum!", missilesNorth: "🔴 Raketen über der Oblast Tschernihiw gemeldet. Sofort in den Schutzraum!" },
+    srcName: { af: "Luftwaffe", mon: "Beobachter (inoffiziell)" },
     fc: "🟠 Ausblick: Großangriff in den nächsten Tagen wahrscheinlich.",
     fcBody: "Beobachter melden, dass Russland die Vorbereitung abschließt. Telefon und Powerbank laden, Wasser und warme Sachen bereitlegen, bei Alarm sofort in den Schutzraum.",
     warn: "⚠️ Vorwarnung: Langstreckenbomber in der Luft oder Raketenstarts gemeldet.",
@@ -698,8 +704,13 @@ async function updateThreat(env, force) {
   const st = (await kv(env).get("threat3", "json")) || { ev: [], keys: [], nights: {}, last: {}, back: {}, done: {} };
   const chans = [...TG_CHANNELS, [MONITOR, "monitor"]];
   const backfilling = chans.some(([, k]) => !st.done[k]);
-  if (!force && !backfilling && new Date().getUTCMinutes() % 5 !== 0) return st;
-  let changed = false;
+  // akute Luftlage jede Minute (Luftwaffe + Beobachter, nur die neueste Seite)
+  let changed = await airScan(st);
+  if (!force && !backfilling && new Date().getUTCMinutes() % 5 !== 0) {
+    if (changed) await kv(env).put("threat3", JSON.stringify(st));
+    return st;
+  }
+  st.at = Date.now(); changed = true; // Zeitstempel für „Daten aktuell“
   for (const [name, kind] of chans) {
     try {
       // neue Meldungen seit dem letzten Lauf (bei vielen Meldungen mehrere Seiten zurück)
@@ -742,6 +753,97 @@ async function updateThreat(env, force) {
   return st;
 }
 
+
+// ---------- Akute Luftlage: Phasen eines Raketenangriffs (jede Minute) ----------
+// Quellen: Luftwaffe (offiziell) und єРадар (inoffiziell, meldet Bomber oft früher).
+// Phasen: bombers (Bomber in der Luft) → launched (Raketen gestartet / unterwegs)
+//         → ballisticNorth (ballistische Bedrohung aus Brjansk/Kursk/Norden) → missilesNorth (Raketen über der Oblast Tschernihiw)
+const AIR_SKIP_RE = /ЗБИТО|ПОДАВЛЕНО|КАБ|авіабомб|керованих авіаційних|\d{1,2} (листопада|грудня|січня|лютого) \d{4} року|поки що ₚосія|так звана ₚосія/i;
+const AIR_NORTH_RE = /Брянськ|Курськ|півн|Чернігів|Чернігов/i;
+const AIR_LAUNCH_DONE_RE = /(відмічено|здійснено|зафіксовано|ймовірно здійснено)\s+(\S+\s+){0,3}пуск|пуски\s+(\S+\s+){0,2}(крилат|ракет)|хвил\S* пусків/i;
+const MISSILE_WORD_RE = /ракет|Калібр|крилат|балісти|Х-101|Х-555|Кинджал|Циркон|Іскандер|швидкісн/i;
+function airLine(l) { // eine Zeile → Phase oder null
+  if (/(МіГ-31К|Міг-31К)/i.test(l) && /зліт|в повітрі/i.test(l)) return "ballistic";
+  if (/Загроза (застосування )?балісти|балістичн\S* ракет|Балістика|Вихід балістики|швидкісн\S* ціл/i.test(l))
+    return OBL_RE.test(l) ? "missilesNorth" : AIR_NORTH_RE.test(l) ? "ballisticNorth" : "ballistic";
+  const drones = /БпЛА|Shahed|Шахед|Герань|Гербер|груп/i.test(l) && !/ракет|Калібр|крилат|балісти/i.test(l);
+  if (drones) return null; // Drohnenstarts, keine Raketen
+  // Marschflugkörper-Welle (Start oder unterwegs) betrifft das ganze Land
+  if (AIR_LAUNCH_DONE_RE.test(l) || /крилат\S* ракет|Калібр|Х-101|Х-555/i.test(l)) return OBL_RE.test(l) ? "missilesNorth" : "launched";
+  // einzelne Rakete: nur relevant, wenn im Norden/über der Oblast
+  if (/(^|\s)Ракет[аи]? (на|з|в|у|над|через|повз)\s/i.test(l)) return OBL_RE.test(l) ? "missilesNorth" : "ballistic";
+  return null;
+}
+const LINE_RANK = { ballistic: 0, launched: 1, ballisticNorth: 2, missilesNorth: 3 };
+function airItem(text, src) {
+  if (AIR_SKIP_RE.test(text) || text.length > (src === "mon" ? 320 : 600)) return null; // lange Beobachter-Texte = Analysen
+  if (/Відбій загрози|відбій ракетної/i.test(text)) return { ph: "end" };
+  if (src === "mon" && /^\W*Кот(и|ики)[\s,!.]|модифікац|характеристик/i.test(text)) return null;
+  if (MON_PREP_RE.test(text) && !/зараз|в повітрі|виліт/i.test(text)) return null; // Ankündigungen, keine laufende Lage
+  if (monAirborne(text) && !AIR_LAUNCH_DONE_RE.test(text)) return /Ту-95|Ту-160/i.test(text) ? { ph: "bombers" } : { ph: "ballistic" }; // Tu-22M3/MiG-31K allein: nur Hinweis
+  if (/передислокац|споряджен|виведено .{0,40}носі/i.test(text)) return null; // Vorbereitung → Ausblick, kein laufender Angriff
+  if (!MISSILE_WORD_RE.test(text)) return null; // z. B. Drohnenstarts („Відмічено пуски: Орел — 4 групи“)
+  if (/Кримськ\S* міст|пабліки|по (території )?(рф|ₚосі)|НПЗ|нафтобаз/i.test(text)) return null; // ukrainische Angriffe auf Russland
+  let best = null;
+  for (const l of text.split(/\n+/)) {
+    const ph = airLine(l);
+    if (ph && (best === null || LINE_RANK[ph] > LINE_RANK[best])) best = ph;
+  }
+  return best ? { ph: best } : null;
+}
+async function airScan(st) {
+  st.air = (st.air || []).filter((a) => a.t > Date.now() - 6 * 3600e3);
+  let changed = false;
+  for (const [name, src] of [["kpszsu", "af"], [MONITOR, "mon"]]) {
+    try {
+      for (const p of await tgPage(name)) {
+        if (Date.now() - p.at > 6 * 3600e3) continue;
+        const it = airItem(p.text, src);
+        if (!it || st.air.some((a) => a.id === src + p.id)) continue;
+        st.air.push({ id: src + p.id, t: p.at, src, ph: it.ph, x: p.text.replace(/\s+/g, " ").slice(0, 160) });
+        changed = true;
+      }
+      st.okAt = st.okAt || {};
+      st.okAt[src] = Date.now();
+    } catch (e) {}
+  }
+  st.air.sort((a, b) => a.t - b.t);
+  return changed;
+}
+const AIR_RANK = { bombers: 1, launched: 2, ballisticNorth: 3, missilesNorth: 4 };
+const AIR_WINDOW = { bombers: 4 * 3600e3, launched: 3 * 3600e3, ballisticNorth: 30 * 60e3, missilesNorth: 45 * 60e3 };
+function assessAir(st) {
+  const now = Date.now(), A = (st && st.air) || [];
+  // Entwarnung der Luftwaffe beendet die ballistische Bedrohung
+  const lastEnd = Math.max(0, ...A.filter((a) => a.ph === "end").map((a) => a.t));
+  let phase = null;
+  for (const ph of ["missilesNorth", "ballisticNorth", "launched", "bombers"]) {
+    const hits = A.filter((a) => a.ph === ph && now - a.t < AIR_WINDOW[ph] && (ph !== "ballisticNorth" || a.t > lastEnd));
+    if (hits.length) { phase = ph; break; }
+  }
+  if (!phase) return null;
+  // Beginn der Episode: erste Meldung dieser oder einer niedrigeren Phase in den letzten 6 Std.
+  const rel = A.filter((a) => AIR_RANK[a.ph]);
+  const since = rel.length ? rel[0].t : now;
+  const items = A.filter((a, i) => (AIR_RANK[a.ph] || a.ph === "ballistic") && !A.slice(i + 1).some((b) => b.x === a.x)).slice(-6).reverse()
+    .map((a) => ({ at: new Date(a.t).toISOString(), src: a.src, ph: a.ph, x: a.x }));
+  return { phase, rank: AIR_RANK[phase], level: phase === "ballisticNorth" ? 4 : 5, since: new Date(since).toISOString(), items };
+}
+async function airAlert(env, air) {
+  let prev = await kv(env).get("airAlert", "json");
+  if (!prev) { // Übergang von der alten Vorwarnung: schon gesendete Bomber-Meldung nicht wiederholen
+    const w = await kv(env).get("threatWarn", "json");
+    prev = w && Date.now() - w.at < 6 * 3600e3 ? { rank: 1, at: w.at } : { rank: 0, at: 0 };
+  }
+  if (!air) { if (prev.rank) await kv(env).put("airAlert", JSON.stringify({ rank: 0, at: prev.at })); return; }
+  if (air.rank <= prev.rank && Date.now() - prev.at < 3 * 3600e3) return;
+  await kv(env).put("airAlert", JSON.stringify({ rank: air.rank, at: Date.now() }));
+  await kv(env).put("event", JSON.stringify({ kind: "warn", phase: air.phase, at: new Date().toISOString() }));
+  await pushAll(env);
+  const src = air.items.find((i) => i.ph === air.phase) || air.items[0];
+  await tgBroadcast(env, (T) => [T.air[air.phase], src ? `${T.srcName[src.src]}, ${kyivTime(src.at)}: «${src.x}»` : "", `${T.app}: ${SITE}#live`].filter(Boolean).join("\n"));
+}
+
 // Warnung bei Stufe 4/5: nur wenn die Stufe steigt, höchstens alle 12 Std. auf derselben Stufe
 async function tgBroadcast(env, make) {
   if (!env.TG_TOKEN) return;
@@ -753,16 +855,8 @@ async function tgBroadcast(env, make) {
   }
 }
 async function threatAlert(env, th) {
-  // Vorwarnung bei Raketenstarts: höchstens alle 6 Std.
-  if (th.warn) {
-    const w = (await kv(env).get("threatWarn", "json")) || { at: 0 };
-    if (Date.now() - w.at > 6 * 3600e3) {
-      await kv(env).put("threatWarn", JSON.stringify({ at: Date.now() }));
-      await kv(env).put("event", JSON.stringify({ kind: "warn", at: new Date().toISOString() }));
-      await pushAll(env);
-      await tgBroadcast(env, (T) => [T.warn, T.warnBody, `${T.app}: ${SITE}#news`].join("\n"));
-    }
-  }
+  // Akute Luftlage: Meldung bei jeder neuen, höheren Phase (Bomber → Starts → Norden)
+  await airAlert(env, th.air);
   // Ausblick „Großangriff wahrscheinlich“: höchstens einmal pro Tag
   if (th.forecast && th.forecast.level === 3) {
     const f = (await kv(env).get("threatForecast", "json")) || { at: 0 };
@@ -774,12 +868,14 @@ async function threatAlert(env, th) {
     }
   }
   const prev = (await kv(env).get("threatAlert", "json")) || { level: 0, at: 0 };
-  if (th.level <= 2 && prev.level) return kv(env).put("threatAlert", JSON.stringify({ level: 0, at: prev.at }));
-  if (th.level < 4 || (th.level <= prev.level && Date.now() - prev.at < 12 * 3600e3)) return;
-  await kv(env).put("threatAlert", JSON.stringify({ level: th.level, at: Date.now() }));
-  await kv(env).put("event", JSON.stringify({ kind: "threat", at: new Date().toISOString(), level: th.level, why: th.why }));
+  // Stufe aus den Ereignissen (die akute Luftlage meldet airAlert selbst)
+  const L = th.levelBase;
+  if (L <= 2 && prev.level) return kv(env).put("threatAlert", JSON.stringify({ level: 0, at: prev.at }));
+  if (L < 4 || (L <= prev.level && Date.now() - prev.at < 12 * 3600e3)) return;
+  await kv(env).put("threatAlert", JSON.stringify({ level: L, at: Date.now() }));
+  await kv(env).put("event", JSON.stringify({ kind: "threat", at: new Date().toISOString(), level: L, why: th.why }));
   await pushAll(env);
-  await tgBroadcast(env, (T) => [T.rise(th.level, T.lvl[th.level]), ...th.why.map((w) => T.why[w]).filter(Boolean), T.advice, `${T.app}: ${SITE}#news`].join("\n"));
+  await tgBroadcast(env, (T) => [T.rise(L, T.lvl[L]), ...th.why.map((w) => T.why[w]).filter(Boolean), T.advice, `${T.app}: ${SITE}#news`].join("\n"));
 }
 // Lagestufe 1–5 aus Meldungen, Alarmdauer und landesweiter Lage
 const LEVEL_NAMES = ["", "calm", "normal", "raised", "high", "critical"];
@@ -828,7 +924,10 @@ function assessThreat(st, last24h, nation) {
   const lastOf = (k) => { for (let i = st.ev.length - 1; i >= 0; i--) if (k.includes(st.ev[i][1])) return new Date(st.ev[i][0]).toISOString(); return null; };
   // Vorwarnung: Raketenstart in den letzten 3 Stunden
   const strat = st.ev.filter(([t, k]) => k === "strat" && t > now - 3 * 3600e3).map(([t]) => t);
-  const warn = strat.length ? new Date(strat[0]).toISOString() : null;
+  const air = assessAir(st);
+  const warn = air ? air.since : strat.length ? new Date(strat[0]).toISOString() : null;
+  const levelBase = level;
+  if (air) { level = Math.max(level, air.level); why.unshift("air_" + air.phase); }
   // Großangriffe der letzten 14 Tage (Morgenbilanz der Luftwaffe)
   const massive = Object.entries(st.nights).filter(([, v]) => v[0] >= 300 || v[1] >= 20).map(([d, v]) => ({ day: d, d: v[0], m: v[1] })).sort((a, b) => (a.day < b.day ? -1 : 1));
   // Ausblick Großangriff (1–3 Tage): Hinweise der Beobachter in den letzten 72 Std. + Abstand zum letzten Großangriff
@@ -842,7 +941,7 @@ function assessThreat(st, last24h, nation) {
     prep: m72.prep, strong: m72.prepStrong, bombers: m72.bombers, sinceMassive, score: fscore,
   };
   return {
-    level, name: LEVEL_NAMES[level], why, trend, base, ready, counts: c, h6, warn, forecast, warnAt: strat.length ? new Date(strat[strat.length - 1]).toISOString() : null, massive,
+    level, levelBase, name: LEVEL_NAMES[level], why, trend, base, ready, counts: c, h6, warn, air, forecast, at: st.at ? new Date(st.at).toISOString() : null, warnAt: strat.length ? new Date(strat[strat.length - 1]).toISOString() : null, massive,
     days: days.map((d, k) => ({ ...d, level: levels[k], night: nightOf(k) })),
     lastCity: lastOf(["city", "heavyCity"]), lastHit: lastOf(["boom", "cityHit", "cityHurt"]),
   };
