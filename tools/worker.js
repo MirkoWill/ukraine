@@ -574,8 +574,8 @@ function unescapeHtml(s) {
     .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
 }
-async function fetchText(url, extra = {}) {
-  const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; chernihiv-trip-status/1.0)", ...extra }, cf: { cacheTtl: /^https:\/\/t\.me\//.test(url) ? 45 : 300, cacheEverything: true } });
+async function fetchText(url, extra = {}, ms = 8000) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(ms), headers: { "user-agent": "Mozilla/5.0 (compatible; chernihiv-trip-status/1.0)", ...extra }, cf: { cacheTtl: /^https:\/\/t\.me\//.test(url) ? 45 : 300, cacheEverything: true } });
   if (!r.ok) throw new Error(url + " " + r.status);
   return r.text();
 }
@@ -614,8 +614,9 @@ function rssItem(it, kind) {
 }
 async function mediaNews(lang) {
   const feeds = [
-    fetchText(NEWS_Q[lang], { cookie: "CONSENT=YES+cb; SOCS=CAI" }).then((x) => [x, "google"]),
-    fetchText(NEWS_BING[lang]).then((x) => [x, "bing"]),
+    // Google antwortet aus Cloudflare oft erst nach Sekunden oder mit Fehlern: höchstens 3 s warten
+    fetchText(NEWS_Q[lang], { cookie: "CONSENT=YES+cb; SOCS=CAI" }, 3000).then((x) => [x, "google"]),
+    fetchText(NEWS_BING[lang], {}, 4000).then((x) => [x, "bing"]),
   ];
   const out = [], count = { google: 0, bing: 0 };
   for (const res of await Promise.allSettled(feeds)) {
