@@ -809,6 +809,11 @@ async function updateThreat(env, force) {
   for (const [name, src] of CITY_CHANNELS) {
     try { for (const p of await tgPage(name)) takeCity(st, src, p); } catch (e) {}
   }
+  // einmalige Korrektur: „кабельної“ wurde vor dem Fix als КАБ gelesen (Suspilne 1.12.2026, 08:49 Kyjiw) → kein Einschlag
+  if (!st.fixKab) {
+    st.ev = st.ev.filter(([t, k]) => !(k === "cityHit" && Math.abs(t - Date.parse("2026-12-01T06:49:03Z")) < 5 * 60e3));
+    st.fixKab = true;
+  }
   const keep = Date.now() - KEEP_DAYS * DAY;
   st.ev = st.ev.filter(([t]) => t > keep).sort((a, b) => a[0] - b[0]);
   st.keys = st.keys.filter(([, t]) => t > Date.now() - 2 * DAY);
