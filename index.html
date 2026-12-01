@@ -852,7 +852,8 @@ function renderSummary(){
   $("signals").innerHTML=R;
   // Ausblick: Vorwarnung und Erfahrungswerte (keine echte Vorhersage)
   let O="";
-  if(ok){O+=row(th.warn?5:1,t("o1"),th.warn?fmt(t("o1w"),{s:localTime(th.warn)}):t("o1n"));
+  const W=th&&th.warn||newsWarn();
+  if(ok){O+=row(W?5:1,t("o1"),W?fmt(t("o1w"),{s:localTime(W)}):t("o1n"));
     const M=th.massive||[],lastM=M[M.length-1];
     const dm=s=>{const [y,m,dd]=s.split("-");return lang==="de"?`${+dd}.${+m}.`:`${dd}.${m}`};
     const ago=lastM?Math.round((Date.parse(new Date().toISOString().slice(0,10))-Date.parse(lastM.day))/DAYMS):null;
@@ -898,6 +899,7 @@ const THEME_RE={energy:/енерг|світл|знеструм|підстанц|
 const DAYMS=864e5;
 function renderNews(){
   if(!NEWS)return;
+  renderWarn();
   $("newsStand").textContent=NEWS.error?t("newsErr"):fmt(t("newsStand"),{s:localTime(NEWS.at)});
   const tr=lang==="uk"?null:(lang==="de"?"de":"ru");
   $("newsTg").innerHTML=["airforce","suspilne","oda","monitor"].map(k=>{const L=(NEWS.tg&&NEWS.tg[k])||[];
@@ -1036,8 +1038,15 @@ function renderLive(){
     return `<div class="row"><span class="dot ${stCls(s)}"></span><div class="grow"><div class="name">${t("areas")[k]}</div><div class="sub">${stTxt(s)}</div></div><div class="right">${a&&a.since&&s!=="clear"?t("since")+" "+localTime(a.since):""}</div></div>`}).join("")+renderNation();
 }
 // Vorwarnung bei gemeldeten Raketenstarts (Live und News)
+// Zweite Absicherung: Bomber in der Luft oder Raketenstarts direkt aus den Meldungen erkennen (Luftwaffe + Beobachter)
+const AIR_RE=/(в повітрі|виліт|зліт|піднят|пускові рубежі|пусков\S* маневр|пуск\S* (крилат|ракет)|відмічено пуск)/i,PLANE_RE=/Ту-95|Ту-160|Ту-22|МіГ-31|Міг-31|стратегічн|крилат|Калібр|Кинджал/i;
+function newsWarn(){
+  if(!NEWS||!NEWS.tg)return null;
+  const L=[...(NEWS.tg.monitor||[]),...(NEWS.tg.airforce||[])].filter(p=>Date.now()-Date.parse(p.at)<3*3600e3&&AIR_RE.test(p.text)&&PLANE_RE.test(p.text)&&!/повернул|приземлил|посадк|КАБ|авіабомб/i.test(p.text));
+  return L.length?L.map(p=>p.at).sort()[0]:null;
+}
 function renderWarn(){
-  const th=LIVE&&LIVE.threat,w=th&&th.warn;
+  const th=LIVE&&LIVE.threat,w=(th&&th.warn)||newsWarn();
   for(const [b,x] of [["warnBox","warnText"],["sumWarn","sumWarnText"]]){if(!$(b))continue;$(b).hidden=!w;if(w)$(x).textContent=fmt(t("warnText"),{s:localTime(w)})}
 }
 // Landesweite Lage: Hinweis oben ab 14 Oblasten (gelb) bzw. 18 (rot), Zeile in „Umgebung jetzt“
@@ -1143,7 +1152,7 @@ $("modeSeg").onclick=e=>{const b=e.target.closest("button");if(b){mode=b.dataset
 $("dep").onchange=e=>{dep=+e.target.value;renderPlan()};
 window.addEventListener("hashchange",route);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadLive();loadAlive()}});
-setInterval(()=>{loadLive();loadAlive();if(view==="news"&&!document.hidden)loadNews()},60000);
+setInterval(()=>{loadLive();loadAlive();if(!document.hidden&&(view==="news"||Date.now()-newsAt>110*1000))loadNews()},60000);
 
 window.addEventListener("online",loadLive);window.addEventListener("offline",()=>{if(LIVE)renderLive()});
 /* ---------- Zugangscode für die ganze Seite (geprüft im Worker, einmal pro Handy) ---------- */
@@ -1151,13 +1160,13 @@ $("gateForm").onsubmit=async e=>{
   e.preventDefault();const v=$("gateIn").value.trim();if(!v)return;
   $("gateBtn").disabled=true;$("gateErr").textContent="";
   const r=await authWithCode(v);
-  if(r==="ok"){$("gateIn").value="";document.documentElement.classList.remove("locked");loadAlive();loadLive();initPush();window.scrollTo(0,0)}
+  if(r==="ok"){$("gateIn").value="";document.documentElement.classList.remove("locked");loadAlive();loadLive();loadNews();initPush();window.scrollTo(0,0)}
   else if(r==="locked")$("gateErr").textContent="Забагато спроб, спробуйте через годину / Слишком много попыток / Zu viele Versuche, bitte in einer Stunde";
   else if(r==="wrong")$("gateErr").textContent="Код неправильний / Неверный код / Code falsch";
   else $("gateErr").textContent="Немає з'єднання / Нет соединения / Keine Verbindung";
   $("gateBtn").disabled=false;
 };
-applyText();route();loadLive();loadAlive();renderKm();initPush();saveLang();migrateOldPin();
+applyText();route();loadLive();loadAlive();renderKm();initPush();saveLang();migrateOldPin();loadNews();
 fetch("data/stats.json").then(r=>r.json()).then(d=>{STATS=d;renderStats()}).catch(()=>{$("srcNote").textContent="data/stats.json?"});
 </script>
 </body>
