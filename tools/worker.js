@@ -704,13 +704,15 @@ function classifyLocal(text) { // Suspilne / Gebietsverwaltung: Folgen von Angri
   return city ? (hurt ? "cityHurt" : "cityHit") : hurt ? (KILLED_RE.test(text) ? "killed" : "hurt") : "hit";
 }
 function nightSummary(text) { // Morgenbilanz der Luftwaffe: Drohnen und Raketen landesweit
-  if (!/ЗБИТО|ПОДАВЛЕНО/.test(text) || !/У ніч|Упродовж/.test(text)) return null;
+  if (!/ЗБИТО|ПОДАВЛЕНО/.test(text) || !/У ніч|Упродовж|Протягом|Уранці|Вранці|Вдень|Увечері/.test(text)) return null;
   const head = text.split(/Повітряний напад|За попередніми/)[0];
-  const d = +((head.match(/(\d+)\s+ударн\S* БпЛА/) || [])[1] || 0);
+  let d = +((head.match(/(\d+)\s+ударн\S* БпЛА/) || [])[1] || 0);
+  if (!d && /понад сто ударн/i.test(head)) d = 100;
   let m = 0;
   const word = { одн: 1, дв: 2, тр: 3, чотир: 4 };
   for (const x of head.matchAll(/(\d+|одн\S+|дв\S+|тр\S+|чотир\S+|п.ят\S+)\s+(балістичн|крилат|керован|протикораб|зенітн)\S*\s+(\S+\s+)?ракет/g))
     m += isNaN(+x[1]) ? word[Object.keys(word).find((k) => x[1].startsWith(k))] || 5 : +x[1];
+  for (const x of head.matchAll(/(\d+)\s+ракет\S*\s+(Іскандер|Калібр|Х-|Циркон|Кинджал|KN)/g)) m += +x[1]; // „4 ракет Іскандер-М“
   return { d, m };
 }
 async function tgPage(name, before) {
@@ -731,7 +733,7 @@ function takePost(st, kind, p) {
   if (kind === "airforce") {
     for (const c of classifyAir(p.text)) st.ev.push([p.at, c]);
     const n = nightSummary(p.text);
-    if (n && n.d) st.nights[kyivDay(p.at)] = [n.d, n.m];
+    if (n && (n.d || n.m)) st.nights[kyivDay(p.at)] = [Math.max(n.d, (st.nights[kyivDay(p.at)] || [0])[0]), Math.max(n.m, (st.nights[kyivDay(p.at)] || [0, 0])[1])];
     return;
   }
   if (kind === "monitor" && monAirborne(p.text) && !st.ev.some(([t, k]) => k === "strat" && Math.abs(t - p.at) < 60000)) st.ev.push([p.at, "strat"]);
@@ -808,6 +810,17 @@ async function updateThreat(env, force) {
   // Stadtrat und Stromversorger (alle 5 Min.)
   for (const [name, src] of CITY_CHANNELS) {
     try { for (const p of await tgPage(name)) takeCity(st, src, p); } catch (e) {}
+  }
+  // einmalig: Bilanzen der letzten Seiten neu lesen (Tagesangriffe „Уранці …“ wurden vorher nicht erfasst)
+  if (!st.sumFix) {
+    try {
+      let page = await tgPage("kpszsu");
+      for (let i = 0; i < 8 && page.length; i++) {
+        for (const p of page) { const n = nightSummary(p.text); if (n && (n.d || n.m)) st.nights[kyivDay(p.at)] = [Math.max(n.d, (st.nights[kyivDay(p.at)] || [0])[0]), Math.max(n.m, (st.nights[kyivDay(p.at)] || [0, 0])[1])]; }
+        page = await tgPage("kpszsu", Math.min(...page.map((p) => p.id)));
+      }
+      st.sumFix = true;
+    } catch (e) {}
   }
   // einmalige Korrektur: „кабельної“ wurde vor dem Fix als КАБ gelesen (Suspilne 1.12.2026, 08:49 Kyjiw) → kein Einschlag
   if (!st.fixKab) {
@@ -1176,7 +1189,7 @@ function assessThreat(st, last24h, nation) {
   const cut = massive.length ? Date.parse(massive[massive.length - 1].day + "T10:00:00Z") : 0;
   const m72 = windowCounts(st.ev, Math.max(now - 3 * DAY, cut), now);
   const sinceMassive = massive.length ? Math.floor((now - Date.parse(massive[massive.length - 1].day + "T12:00:00Z")) / DAY) : null;
-  let fscore = m72.prep + 2 * m72.prepStrong + m72.bombers + (sinceMassive === null || sinceMassive >= 7 ? 1 : 0);
+  let fscore = m72.prep + 3 * m72.prepStrong + m72.bombers + (sinceMassive === null || sinceMassive >= 7 ? 1 : 0);
   const forecast = {
     level: !st.done.monitor ? null : m72.prepStrong >= 2 || fscore >= 5 ? 3 : fscore >= 3 ? 2 : fscore >= 1 ? 1 : 0, // 0 niedrig … 3 hoch
     prep: m72.prep, strong: m72.prepStrong, bombers: m72.bombers, sinceMassive, score: fscore,
