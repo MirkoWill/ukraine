@@ -164,6 +164,20 @@ async function fromSiren() {
   // Für welches Gebiet gilt der Alarm in der Stadt? (größtes zuerst)
   out.chernihiv_city.scope = active[OBLAST] ? "oblast" : active[RAION] ? "raion" : active[CITY] ? "city" : null;
   out._nation = nationLevel(alerted.size, states.length);
+  // Karte: je Oblast „full“ (ganze Oblast) oder „part“ (Bezirke/Gemeinden), dazu Kiew-Stadt
+  // Die Quelle meldet Alarme meist je Bezirk: „full“, wenn (fast) alle Bezirke Alarm haben
+  const map = {};
+  for (const s of regions.states) {
+    const id = String(s.regionId);
+    if (id === "0" || id === "564" || id === "1293" || id === "31") continue;
+    if (active[id]) { map[id] = "full"; continue; }
+    const districts = (s.regionChildIds || []).map((d) => String(d.regionId));
+    const hit = districts.filter((d) => active[d] || [...(children[d] || [])].some((c) => active[c])).length;
+    if (districts.length && hit >= Math.max(1, Math.ceil(districts.length * 0.75))) map[id] = "full";
+    else if (hit || [...(children[id] || [])].some((c) => active[c])) map[id] = "part";
+  }
+  if (active["31"]) map["31"] = "full";
+  out._map = map;
   return [out, "siren.pp.ua"];
 }
 
@@ -1165,11 +1179,11 @@ export default {
     }
     let hist = null, spans = null, threat = null;
     try { const h = await readHist(env); hist = last24(h); spans = alarms24(h); } catch (e) {}
-    const nation = areas._nation || null;
-    delete areas._nation;
+    const nation = areas._nation || null, map = areas._map || null;
+    delete areas._nation; delete areas._map;
     try { if (kv(env)) threat = assessThreat(await kv(env).get("threat3", "json"), hist, nation); } catch (e) {}
     const updated = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-    return json({ updated, source, areas, nation, last24h: hist, alarms24: spans, threat });
+    return json({ updated, source, areas, nation, map, last24h: hist, alarms24: spans, threat });
   },
 
   async scheduled(event, env, ctx) {

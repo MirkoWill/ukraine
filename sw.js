@@ -6,10 +6,10 @@
 
 const WORKER = "https://ukraine-alarm.plain-paper-0d28.workers.dev";
 const ICON = "icons/icon-192.png";
-const CACHE = "app-v7";
+const CACHE = "app-v8";
 const LIVE_CACHE = "live";
 const APP = [
-  "./", "index.html", "manifest.webmanifest", "fonts/fonts.css", "data/stats.json",
+  "./", "index.html", "manifest.webmanifest", "fonts/fonts.css", "data/stats.json", "data/ua-map.json",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
   "fonts/oswald-cyrillic-400-normal.woff2",
   "fonts/oswald-cyrillic-600-normal.woff2",
