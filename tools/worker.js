@@ -749,6 +749,8 @@ const MON_SUCCESS_RE = /знищено|збито|збили|уражен|екі
 function classifyMonitor(text) {
   if (text.length < 40 || MON_RETRO_RE.test(text)) return null;
   if (MON_SUCCESS_RE.test(text) && !/ворог (план|готу|заверш)/i.test(text)) return null; // Erfolgsmeldungen der Ukraine
+  // Gleitbomben (Front/Süden) sagen nichts über Großangriffe auf Tschernihiw/Kiew; nur zählen, wenn zugleich „масован“ angekündigt wird
+  if (KAB_RE.test(text) && !/масован\S* (ракет|удар|атак)/i.test(text.replace(/[^.]*КАБ[^.]*\./g, ""))) return null;
   if (MON_STRONG_RE.test(text) && (MON_PREP_RE.test(text) || /масован/i.test(text))) return "prepStrong";
   if (MON_PREP_RE.test(text) && /масован|балісти|ракет|удар/i.test(text)) return "prep";
   if (MON_BOMBER_RE.test(text)) return "bombers";
@@ -1314,6 +1316,12 @@ function assessThreat(st, last24h, nation, hist) {
   // nur Hinweise seit dem letzten Großangriff (Morgenbilanz gegen 12 Uhr Kyjiw)
   const cut = massive.length ? Date.parse(massive[massive.length - 1].day + "T10:00:00Z") : 0;
   const m72 = windowCounts(st.ev, Math.max(now - 3 * DAY, cut), now);
+  // Mit gespeicherten Originaltexten neu bewerten (Korrekturen der Erkennung wirken so auch rückwirkend)
+  if (st.fcxInit === 2) {
+    const from = Math.max(now - 3 * DAY, cut);
+    const F = (st.fcx || []).filter((f) => f.t > from && f.t <= now).map((f) => classifyMonitor(f.x)).filter(Boolean);
+    m72.prep = F.filter((c) => c === "prep").length; m72.prepStrong = F.filter((c) => c === "prepStrong").length; m72.bombers = F.filter((c) => c === "bombers").length;
+  }
   const sinceMassive = massive.length ? Math.floor((now - Date.parse(massive[massive.length - 1].day + "T12:00:00Z")) / DAY) : null;
   let fscore = m72.prep + 3 * m72.prepStrong + m72.bombers + (sinceMassive === null || sinceMassive >= 7 ? 1 : 0);
   const forecast = {
@@ -1331,7 +1339,7 @@ function assessThreat(st, last24h, nation, hist) {
   if (air && (air.phase === "launched" || air.phase === "bombers")) hitRisk = { k: towardRecent.length ? "high" : "raised", pct: null };
   if (air && (air.phase === "missilesNorth" || air.phase === "ballisticNorth")) hitRisk = { k: "high", pct: null };
   const alarm6 = alarmChance(hist, 6);
-  const fcItems = (st.fcx || []).filter((f) => f.t > Math.max(now - 3 * DAY, cut) && !(MON_SUCCESS_RE.test(f.x) && !/ворог (план|готу|заверш)/i.test(f.x)))
+  const fcItems = (st.fcx || []).filter((f) => f.t > Math.max(now - 3 * DAY, cut) && classifyMonitor(f.x))
     .sort((a, b) => (a.c === "prepStrong") - (b.c === "prepStrong") || a.t - b.t).slice(-3).reverse().map((f) => ({ at: new Date(f.t).toISOString(), c: f.c, x: f.x, k: keySentence(f.x) }));
   const outlook = {
     now: air ? air.phase : towardRecent.length ? "toward" : null,
