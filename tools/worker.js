@@ -737,6 +737,7 @@ async function updateThreat(env, force) {
           if (p.id <= last && Date.now() - p.at < 3 * 3600e3 && monAirborne(p.text) && !st.ev.some(([t, k]) => k === "strat" && Math.abs(t - p.at) < 60000)) { st.ev.push([p.at, "strat"]); changed = true; }
         }
       }
+      if (kind === "airforce") for (const p of fresh) if (Date.now() - p.at < 6 * 3600e3) takeDest(st, p);
       if (fresh.length) {
         for (const p of fresh) takePost(st, kind, p);
         st.last[kind] = Math.max(last, ...fresh.map((p) => p.id));
@@ -805,7 +806,25 @@ async function airScan(st) {
   let changed = false;
   for (const [name, src] of [["kpszsu", "af"], [MONITOR, "mon"]]) {
     try {
-      for (const p of await tgPage(name)) {
+      let page = await tgPage(name);
+      if (src === "af") {
+        // beim ersten Lauf 6 Std. nachlesen, danach reicht die neueste Seite (jede Minute)
+        if (!st.destInit && page.length) {
+          let before = Math.min(...page.map((p) => p.id));
+          for (let i = 0; i < 6; i++) {
+            const old = await tgPage(name, before);
+            if (!old.length) break;
+            page = page.concat(old);
+            before = Math.min(...old.map((p) => p.id));
+            if (Math.min(...old.map((p) => p.at)) < Date.now() - 6 * 3600e3) break;
+          }
+          st.destInit = true; changed = true;
+        }
+        st.dest = (st.dest || []).filter((d) => d.t > Date.now() - 6 * 3600e3);
+        // nur im Speicher ergänzen; gespeichert wird mit dem 5-Minuten-Lauf (Schreiblimit von Cloudflare)
+        for (const p of page) if (Date.now() - p.at < 6 * 3600e3) takeDest(st, p);
+      }
+      for (const p of page) {
         if (Date.now() - p.at > 6 * 3600e3) continue;
         let it = airItem(p.text, src);
         // für die Lage-Updates auch sonstige Meldungen der Luftwaffe zur Oblast Tschernihiw (z. B. Drohnen)
@@ -820,6 +839,47 @@ async function airScan(st) {
   }
   st.air.sort((a, b) => a.t - b.t);
   return changed;
+}
+
+// ---------- Wohin die Angriffe gehen: Ziele aus den Meldungen der Luftwaffe (letzte 6 Std.) ----------
+const DEST_RE = {
+  kyiv: /на Київ(?![щс])|Київ з |над Києвом|столиц/,
+  kyivObl: /Київщин|Бровар|Бориспіл|Біла Церкв|Вишгород|Обухів|Фастів|Яготин|Згурів/,
+  chernihiv: /Чернігів|Чернігов|Ніжин|Прилук|Корюків|Козел|Остер|Мен[уиа]\b|Ічн|Бахмач|Сновськ|Олишів|Березн|Носів/,
+  sumy: /Сумщин|Суми|Шостк|Конотоп|Ромн/,
+  kharkiv: /Харків/,
+  poltava: /Полтав|Кременчук|Пирятин|Лубн|Миргород/,
+  cherkasy: /Черкас|Черкащин|Сміл|Умань|Золотонош/,
+  dnipro: /Дніпр|Павлоград|Кривий Ріг|Криворіж|Кам.янськ|Нікопол/,
+  zaporizhzhia: /Запоріж/,
+  kirovohrad: /Кропивницьк|Кіровоградщин|Олександрі/,
+  zhytomyr: /Житомир|Коростен|Коростиш|Малин|Олевськ|Звягел|Бердичів/,
+  vinnytsia: /Вінниц|Вінниччин|Козятин|Ладижин/,
+  west: /Рівн|Волин|Луцьк|Львів|Тернопіл|Франків|Бурштин|Хмельницьк|Чернівц|Закарпат/,
+  south: /Одес|Миколаїв|Херсон|Ізмаїл/,
+};
+function destOf(line) { return Object.keys(DEST_RE).filter((k) => DEST_RE[k].test(line)); }
+function takeDest(st, p) {
+  if (/ЗБИТО|ПОДАВЛЕНО|КАБ|авіабомб/i.test(p.text)) return false;
+  st.dest = st.dest || [];
+  if (st.dest.some((d) => d.id === p.id)) return false;
+  const out = [];
+  for (const l of p.text.split(/\n+/)) {
+    const missile = /ракет|Калібр|крилат|балісти|швидкісн|Х-\d|Кинджал|Бандерол/i.test(l);
+    if (!missile && !/БпЛА|Шахед|Shahed|дрон|Гербер/i.test(l)) continue;
+    const r = destOf(l);
+    if (r.length) out.push([missile ? 1 : 0, r]);
+  }
+  st.dest.push({ id: p.id, t: p.at, l: out });
+  return true;
+}
+function assessDest(st) {
+  const from = Date.now() - 6 * 3600e3, drones = {}, missiles = {};
+  for (const d of (st && st.dest) || []) {
+    if (d.t < from) continue;
+    for (const [m, r] of d.l) for (const k of r) { const o = m ? missiles : drones; o[k] = (o[k] || 0) + 1; }
+  }
+  return { hours: 6, drones, missiles };
 }
 const AIR_RANK = { bombers: 1, launched: 2, ballisticNorth: 3, missilesNorth: 4 };
 const AIR_WINDOW = { bombers: 4 * 3600e3, launched: 3 * 3600e3, ballisticNorth: 30 * 60e3, missilesNorth: 45 * 60e3 };
@@ -974,7 +1034,7 @@ function assessThreat(st, last24h, nation) {
     prep: m72.prep, strong: m72.prepStrong, bombers: m72.bombers, sinceMassive, score: fscore,
   };
   return {
-    level, levelBase, name: LEVEL_NAMES[level], why, trend, base, ready, counts: c, h6, warn, air, forecast, at: st.at ? new Date(st.at).toISOString() : null, warnAt: strat.length ? new Date(strat[strat.length - 1]).toISOString() : null, massive,
+    level, levelBase, name: LEVEL_NAMES[level], why, trend, base, ready, counts: c, h6, warn, air, forecast, dest: assessDest(st), at: st.at ? new Date(st.at).toISOString() : null, warnAt: strat.length ? new Date(strat[strat.length - 1]).toISOString() : null, massive,
     days: days.map((d, k) => ({ ...d, level: levels[k], night: nightOf(k) })),
     lastCity: lastOf(["city", "heavyCity"]), lastHit: lastOf(["boom", "cityHit", "cityHurt"]),
   };
