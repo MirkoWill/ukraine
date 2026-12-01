@@ -517,6 +517,24 @@ const TG_CHANNELS = [
 // Wird nur angezeigt, fließt nicht in die Gefahrenstufe ein.
 const MONITOR = "ERadarrua";
 const MONITOR_RE = /масован|комбінован|план(ує|ують)|готу(є|ють)|найближч|ймовірн|прогноз|Ту-95|Ту-160|Ту-22|МіГ-31|Калібр|носі[їй]|відмічено пуск|зліт|балістик|Циркон|Іскандер|KN-23/i;
+// Lagekarten (Bilder) inoffizieller Beobachter: „Обстановка по ракетах станом на зараз“ u. ä.
+const MAP_CHANNELS = [["truexanewsua", "Труха⚡️Україна"], ["kudy_letyt", "Ринда моніторить"]];
+const MAP_RE = /обстановк|ситуаці|станом на|позначк|на карті|мапа|карта/i;
+async function mapPosts(name, label) {
+  const h = await fetchText("https://t.me/s/" + name);
+  const out = [];
+  for (const p of h.split('<div class="tgme_widget_message_wrap').slice(1)) {
+    const id = (p.match(/data-post="([^"]+)"/) || [])[1];
+    const at = (p.match(/<time datetime="([^"]+)"/) || [])[1];
+    const img = (p.match(/tgme_widget_message_photo_wrap[^>]*background-image:url\('(https:\/\/cdn\d?\.telesco\.pe\/file\/[^']+)'\)/) || [])[1];
+    const m = p.match(/<div class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/);
+    const text = m ? unescapeHtml(m[1].replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "")).trim() : "";
+    if (!id || !at || !img || !MAP_RE.test(text) || Date.now() - Date.parse(at) > 3 * 3600e3) continue;
+    const clean = text.split(/🛍|Безкоштовно в|Найшвидші попередження|Підписатися|Підпишись/)[0].trim();
+    out.push({ src: label, at: new Date(at).toISOString(), img, url: "https://t.me/" + id, text: clean.slice(0, 200) });
+  }
+  return out;
+}
 // Ukrainische Medien: nur bekannte, seriöse Quellen (Google News liefert sonst auch Fahrpläne, Sport, Werbung)
 const NEWS_UK_OK = /(^|\.)(suspilne\.media|ukrinform\.ua|che\.cn\.ua|cntime\.cn\.ua|cheline\.com\.ua|gorod\.cn\.ua|fakty\.com\.ua|5\.ua|pravda\.com\.ua|unian\.ua|rbc\.ua|nv\.ua|zn\.ua|hromadske\.ua|lb\.ua|liga\.net|tsn\.ua|24tv\.ua|censor\.net|radiosvoboda\.org|bbc\.com|kyivindependent\.com|interfax\.com\.ua|rubryka\.com|ua\.news)$/;
 const NEWS_UK_TOPIC = /атак|обстріл|удар|дрон|БпЛА|безпілот|ракет|тривог|вибух|загибл|поранен|світл|відключ|енерг|евакуац|ОВА|Чаус|шахед|балістик|комендант|ворог|ППО|укритт/i;
@@ -618,7 +636,10 @@ async function getNews(lang) {
   tg.monitor = mon.filter((p, i) => Date.now() - Date.parse(p.at) < 3 * DAY && !mon.slice(i + 1).some((q) => q.text.replace(/\s+/g, " ").slice(0, 80) === p.text.replace(/\s+/g, " ").slice(0, 80)))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4);
   const news = await mediaNews(key).catch(() => []);
-  const data = { at: new Date().toISOString(), tg, news, sources: news.count || null };
+  // je Kanal nur die neueste Karte
+  const maps = (await Promise.all(MAP_CHANNELS.map(([n, l]) => mapPosts(n, l).then((L) => L.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 1)).catch(() => [])))).flat()
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const data = { at: new Date().toISOString(), tg, maps, news, sources: news.count || null };
   if (lists.some((l) => l.length) || news.length) NEWS_CACHE[key] = { t: Date.now(), data };
   return data;
 }
