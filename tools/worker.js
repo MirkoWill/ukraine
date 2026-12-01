@@ -728,7 +728,7 @@ const MON_STRONG_RE = /(завершив|завершує|завершили|з�
 const MON_PREP_RE = /підготовк|готу(є|ють)|план(ує|ують)|підвищен\S* загроз|загроз\S* (нанесення )?масован/i;
 const MON_BOMBER_RE = /передислокац|споряджен|виведено .{0,40}носі|носі[їй] .{0,30}(Калібр|ракет)/i;
 // Beobachter melden Bomber in der Luft oder Starts oft früher als die Luftwaffe
-const MON_AIR_RE = /(в повітрі|виліт|зліт|піднят\S*|пускові рубежі|пусков\S* маневр|пуск\S* (крилат|ракет)|відмічено пуск\S* .{0,20}(крилат|ракет|Калібр|Кинджал))/i;
+const MON_AIR_RE = /(в повітрі|у повітрі|повітряному просторі|виліт|вилет\S*|зліт|злет\S*|піднят\S*|пускові рубежі|пусков\S* маневр|пуск\S* (крилат|ракет)|відмічено пуск\S* .{0,20}(крилат|ракет|Калібр|Кинджал))/i;
 const MON_PLANE_RE = /Ту-95|Ту-160|Ту-22|МіГ-31|Міг-31|стратегічн|крилат|Калібр|Кинджал/i;
 const monAirborne = (text) => MON_AIR_RE.test(text) && MON_PLANE_RE.test(text) && !/повернул|приземлил|посадк/i.test(text);
 // Kernsatz einer Ankündigung (statt des Textanfangs): der Satz mit „in den nächsten Tagen“, „plant“, „Vorbereitung“ …
@@ -833,7 +833,7 @@ async function updateThreat(env, force) {
     if (changed) await kv(env).put("threat3", JSON.stringify(st));
     return st;
   }
-  st.at = Date.now(); changed = true; // Zeitstempel für „Daten aktuell“
+  changed = true;
   for (const [name, kind] of chans) {
     try {
       // neue Meldungen seit dem letzten Lauf (bei vielen Meldungen mehrere Seiten zurück)
@@ -883,6 +883,8 @@ async function updateThreat(env, force) {
     }
     st.cityInit = true;
   }
+  // „Daten aktuell“ nur, wenn mindestens die Luftwaffe gerade gelesen werden konnte (sonst zeigt die Seite nach 12 Min. eine Warnung)
+  if (st.okAt && st.okAt.af && Date.now() - st.okAt.af < 3 * 60e3) st.at = Date.now();
   // Stadtrat und Stromversorger (alle 5 Min.)
   for (const [name, src] of CITY_CHANNELS) {
     try { for (const p of await tgPage(name)) takeCity(st, src, p); } catch (e) {}
@@ -999,7 +1001,7 @@ function assessCity(st) {
 const KAB_RE = /КАБ(?:и|ів|ами|ам|ом)?(?![а-яіїєґА-ЯІЇЄҐ])|авіабомб|керованих авіаційних/i;
 const AIR_SKIP_RE = /ЗБИТО|ПОДАВЛЕНО|\d{1,2} (листопада|грудня|січня|лютого) \d{4} року|поки що ₚосія|так звана ₚосія/i;
 const AIR_NORTH_RE = /Брянськ|Курськ|півн|Чернігів|Чернігов/i;
-const AIR_LAUNCH_DONE_RE = /(відмічено|здійснено|зафіксовано|ймовірно здійснено)\s+(\S+\s+){0,3}пуск|пуски\s+(\S+\s+){0,2}(крилат|ракет)|хвил\S* пусків/i;
+const AIR_LAUNCH_DONE_RE = /(відмічено|здійснено|зафіксовано|ймовірно здійснено)\s+(\S+\s+){0,3}пуск|(?<!можливі |Можливі |очікуємо |Очікуємо |очікуємо на )пуски\s+(\S+\s+){0,2}(крилат|ракет)|хвил\S* пусків/i;
 const MISSILE_WORD_RE = /ракет|Калібр|крилат|балісти|Х-101|Х-555|Кинджал|Циркон|Іскандер|швидкісн/i;
 function airLine(l) { // eine Zeile → Phase oder null
   if (KAB_RE.test(l)) return null; // Gleitbomben (Front), andere Zeilen derselben Meldung zählen weiter
