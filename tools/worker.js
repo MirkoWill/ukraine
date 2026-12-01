@@ -374,6 +374,11 @@ const TG_TEXT = {
     advice: "Будь ласка, будь обережна і йди в укриття при тривозі.",
     air: { bombers: "⚠️ Стратегічна авіація в повітрі: ракетна атака можлива за 1–3 години, також на Чернігів. Тримай телефон поруч, при тривозі — одразу в укриття.", launched: "🔴 Відмічено пуски ракет. Залежно від типу вони можуть долетіти до Чернігова за кілька хвилин або до 2 годин. При тривозі — одразу в укриття і залишатися там до відбою.", ballisticNorth: "🔴 Загроза балістики з півночі (Брянськ/Курськ). Ракета долітає за кілька хвилин — одразу в укриття!", missilesNorth: "🔴 Ракети над Чернігівщиною. Одразу в укриття!" },
     srcName: { af: "Повітряні сили", mon: "Монітори (неофіційно)" },
+    brief: { eve: "🌙 Вечірня ситуація, Чернігів", morn: "☀️ Ранкова ситуація, Чернігів", lvl: (l, n) => `Рівень загрози: ${l}/5 — ${n}.`,
+      attack: ["Масована атака найближчими днями: малоймовірна.", "Масована атака найближчими днями: можлива.", "Масована атака найближчими днями: підвищена ймовірність.", "Масована атака найближчими днями: ймовірна."],
+      src: (t, x) => `Монітори (неофіційно), ${t}: «${x}»`, alarm: (h, p, n) => `Тривога в місті в найближчі ${h} год: у ${p} % з останніх ${n} днів у цей час.`,
+      hit: { low: "Ризик вибуху чи влучання в місті: низький (≈5 % за 3 год).", raised: "Ризик вибуху чи влучання в місті: підвищений.", high: "Ризик вибуху чи влучання в місті: високий." },
+      night: (h, c) => `За добу: ${h} год під тривогою, тривог: ${c}.`, advice: "При тривозі — одразу в укриття." },
     upd: "🔴 Оновлення", tzShort: "(Київ)", noNews: "Нових повідомлень немає, ситуація без змін.", stay: "При тривозі — в укритті до відбою.",
     airShort: { bombers: "бомбардувальники в повітрі", launched: "триває ракетна атака", ballisticNorth: "балістика з півночі", missilesNorth: "ракети над Чернігівщиною" },
     airEnd: "🟢 Гострої ракетної загрози більше не повідомляють. Виходити з укриття лише після відбою тривоги.",
@@ -403,6 +408,11 @@ const TG_TEXT = {
     advice: "Пожалуйста, будь осторожна и иди в укрытие при тревоге.",
     air: { bombers: "⚠️ Стратегическая авиация в воздухе: ракетная атака возможна через 1–3 часа, в том числе на Чернигов. Держи телефон рядом, при тревоге — сразу в укрытие.", launched: "🔴 Отмечены пуски ракет. В зависимости от типа они могут долететь до Чернигова за несколько минут или до 2 часов. При тревоге — сразу в укрытие и оставаться там до отбоя.", ballisticNorth: "🔴 Угроза баллистики с севера (Брянск/Курск). Ракета долетает за несколько минут — сразу в укрытие!", missilesNorth: "🔴 Ракеты над Черниговщиной. Сразу в укрытие!" },
     srcName: { af: "Воздушные силы", mon: "Мониторы (неофициально)" },
+    brief: { eve: "🌙 Вечерняя обстановка, Чернигов", morn: "☀️ Утренняя обстановка, Чернигов", lvl: (l, n) => `Уровень угрозы: ${l}/5 — ${n}.`,
+      attack: ["Массированная атака в ближайшие дни: маловероятна.", "Массированная атака в ближайшие дни: возможна.", "Массированная атака в ближайшие дни: повышенная вероятность.", "Массированная атака в ближайшие дни: вероятна."],
+      src: (t, x) => `Мониторы (неофициально), ${t}: «${x}»`, alarm: (h, p, n) => `Тревога в городе в ближайшие ${h} ч: в ${p} % из последних ${n} дней в это время.`,
+      hit: { low: "Риск взрыва или попадания в городе: низкий (≈5 % за 3 ч).", raised: "Риск взрыва или попадания в городе: повышенный.", high: "Риск взрыва или попадания в городе: высокий." },
+      night: (h, c) => `За сутки: ${h} ч под тревогой, тревог: ${c}.`, advice: "При тревоге — сразу в укрытие." },
     upd: "🔴 Обновление", tzShort: "(Киев)", noNews: "Новых сообщений нет, ситуация без изменений.", stay: "При тревоге — в укрытии до отбоя.",
     airShort: { bombers: "бомбардировщики в воздухе", launched: "идёт ракетная атака", ballisticNorth: "баллистика с севера", missilesNorth: "ракеты над Черниговщиной" },
     airEnd: "🟢 Об острой ракетной угрозе больше не сообщают. Выходить из укрытия только после отбоя тревоги.",
@@ -432,6 +442,11 @@ const TG_TEXT = {
     advice: "Bitte vorsichtig sein und bei Alarm in den Schutzraum gehen.",
     air: { bombers: "⚠️ Langstreckenbomber in der Luft: Raketenangriff in 1–3 Stunden möglich, auch auf Tschernihiw. Telefon in der Nähe lassen, bei Alarm sofort in den Schutzraum.", launched: "🔴 Raketenstarts gemeldet. Je nach Typ können Raketen Tschernihiw in wenigen Minuten bis 2 Stunden erreichen. Bei Alarm sofort in den Schutzraum und bis zur Entwarnung bleiben.", ballisticNorth: "🔴 Ballistische Raketen aus dem Norden (Brjansk/Kursk) möglich. Flugzeit nur Minuten – sofort in den Schutzraum!", missilesNorth: "🔴 Raketen über der Oblast Tschernihiw gemeldet. Sofort in den Schutzraum!" },
     srcName: { af: "Luftwaffe", mon: "Beobachter (inoffiziell)" },
+    brief: { eve: "🌙 Abend-Lage Tschernihiw", morn: "☀️ Morgen-Lage Tschernihiw", lvl: (l, n) => `Gefahrenstufe: ${l}/5 – ${n}.`,
+      attack: ["Großangriff in den nächsten Tagen: wenig wahrscheinlich.", "Großangriff in den nächsten Tagen: möglich.", "Großangriff in den nächsten Tagen: erhöhte Wahrscheinlichkeit.", "Großangriff in den nächsten Tagen: wahrscheinlich."],
+      src: (t, x) => `Beobachter (inoffiziell), ${t}: «${x}»`, alarm: (h, p, n) => `Alarm in der Stadt in den nächsten ${h} Std.: an ${p} % der letzten ${n} Tage zu dieser Zeit.`,
+      hit: { low: "Risiko Explosion/Einschlag in der Stadt: gering (≈5 % je 3 Std.).", raised: "Risiko Explosion/Einschlag in der Stadt: erhöht.", high: "Risiko Explosion/Einschlag in der Stadt: hoch." },
+      night: (h, c) => `Letzte 24 Std.: ${String(h).replace(".", ",")} Std. Alarm, Anzahl Alarme: ${c}.`, advice: "Bei Alarm sofort in den Schutzraum." },
     upd: "🔴 Lage-Update", tzShort: "(Kyjiw)", noNews: "Keine neuen Meldungen, Lage unverändert.", stay: "Bei Alarm im Schutzraum bleiben, bis Entwarnung kommt.",
     airShort: { bombers: "Bomber in der Luft", launched: "Raketenangriff läuft", ballisticNorth: "Ballistik aus dem Norden", missilesNorth: "Raketen über der Oblast Tschernihiw" },
     airEnd: "🟢 Keine akute Raketengefahr mehr gemeldet. Den Schutzraum erst nach der Entwarnung verlassen.",
@@ -472,8 +487,9 @@ async function tgStatus(env, T) {
   const d = last24(await readHist(env));
   if (d && d.complete) lines.push(T.day(d.hours, d.count, d.rel === "collect" ? "" : T.rel[d.rel]) + (d.base !== null ? " " + T.base(d.base, d.baseDays) : ""));
   try {
-    const th = assessThreat(await kv(env).get("threat3", "json"), d, nationNow);
+    const th = assessThreat(await kv(env).get("threat3", "json"), d, nationNow, await readHist(env));
     if (th && th.ready) lines.push(T.lvlLine(th.level, T.lvl[th.level]));
+    if (th && th.outlook && th.outlook.attack !== null && th.outlook.attack !== undefined) lines.push(T.brief.attack[th.outlook.attack]);
   } catch (e) {}
   const a = await kv(env).get("alive:main", "json");
   lines.push(a && a.at && Date.now() - Date.parse(a.at) < DAY ? T.lastOk(ago(T, Date.now() - Date.parse(a.at))) : T.never);
@@ -674,8 +690,24 @@ const MON_BOMBER_RE = /передислокац|споряджен|виведе�
 const MON_AIR_RE = /(в повітрі|виліт|зліт|піднят\S*|пускові рубежі|пусков\S* маневр|пуск\S* (крилат|ракет)|відмічено пуск\S* .{0,20}(крилат|ракет|Калібр|Кинджал))/i;
 const MON_PLANE_RE = /Ту-95|Ту-160|Ту-22|МіГ-31|Міг-31|стратегічн|крилат|Калібр|Кинджал/i;
 const monAirborne = (text) => MON_AIR_RE.test(text) && MON_PLANE_RE.test(text) && !/повернул|приземлил|посадк/i.test(text);
+// Kernsatz einer Ankündigung (statt des Textanfangs): der Satz mit „in den nächsten Tagen“, „plant“, „Vorbereitung“ …
+function keySentence(x) {
+  const parts = x.split(/(?<=[.!?])\s+|\s*(?:▪️|ℹ️|🚀|✈️|❗️|📌)\s*/).map((s) => s.trim()).filter((s) => s.length > 15);
+  let i = parts.findIndex((s) => MON_STRONG_RE.test(s));
+  if (i < 0) i = parts.findIndex((s) => MON_PREP_RE.test(s));
+  if (i < 0) i = parts.findIndex((s) => MON_BOMBER_RE.test(s));
+  if (i < 0) i = 0;
+  // Aufzählung („Перший — …; Другий — …“): einleitenden Satz und den zweiten Punkt mitnehmen
+  const sel = [parts[i]];
+  if (/^(Перш|Друг|—)/.test(parts[i]) && i > 0) sel.unshift(parts[i - 1]);
+  if (parts[i + 1] && /^(Друг|—)/.test(parts[i + 1])) sel.push(parts[i + 1]);
+  const out = sel.join(" ");
+  return out.length > 260 ? out.slice(0, 257) + "…" : out;
+}
+const MON_SUCCESS_RE = /знищено|збито|збили|уражен|екіпаж|льотчик|наші|ЗСУ|Сил\S* оборони|ППО/i;
 function classifyMonitor(text) {
   if (text.length < 40 || MON_RETRO_RE.test(text)) return null;
+  if (MON_SUCCESS_RE.test(text) && !/ворог (план|готу|заверш)/i.test(text)) return null; // Erfolgsmeldungen der Ukraine
   if (MON_STRONG_RE.test(text) && (MON_PREP_RE.test(text) || /масован/i.test(text))) return "prepStrong";
   if (MON_PREP_RE.test(text) && /масован|балісти|ракет|удар/i.test(text)) return "prep";
   if (MON_BOMBER_RE.test(text)) return "bombers";
@@ -739,6 +771,9 @@ function takePost(st, kind, p) {
   if (kind === "monitor" && monAirborne(p.text) && !st.ev.some(([t, k]) => k === "strat" && Math.abs(t - p.at) < 60000)) st.ev.push([p.at, "strat"]);
   const c = kind === "monitor" ? classifyMonitor(p.text) : classifyLocal(p.text);
   if (!c) return;
+  if (kind === "monitor" && !(st.fcx || []).some((f) => f.t === p.at)) { // Belege für den Ausblick (mit Text)
+    st.fcx = (st.fcx || []).concat({ t: p.at, c, x: p.text.replace(/\s+/g, " ").slice(0, 700) }).filter((f) => f.t > Date.now() - 4 * DAY).slice(-12);
+  }
   // Dieselbe Nachricht wird oft mehrmals gepostet; mehrere Explosionen kurz hintereinander zählen einmal
   const key = p.text.replace(/\s+/g, " ").slice(0, 60);
   if (st.keys.some(([k, t]) => k === key && Math.abs(p.at - t) < 2 * DAY)) return;
@@ -810,6 +845,22 @@ async function updateThreat(env, force) {
   // Stadtrat und Stromversorger (alle 5 Min.)
   for (const [name, src] of CITY_CHANNELS) {
     try { for (const p of await tgPage(name)) takeCity(st, src, p); } catch (e) {}
+  }
+  // einmalig: Belege für den Ausblick (Texte der Beobachter) der letzten Tage nachlesen
+  if (!st.fcxInit) {
+    try {
+      let page = await tgPage(MONITOR);
+      for (let i = 0; i < 12 && page.length; i++) {
+        for (const p of page) {
+          const c = Date.now() - p.at < 4 * DAY && classifyMonitor(p.text);
+          if (c && !(st.fcx || []).some((f) => f.t === p.at)) st.fcx = (st.fcx || []).concat({ t: p.at, c, x: p.text.replace(/\s+/g, " ").slice(0, 700) });
+        }
+        if (Math.min(...page.map((p) => p.at)) < Date.now() - 4 * DAY) break;
+        page = await tgPage(MONITOR, Math.min(...page.map((p) => p.id)));
+      }
+      st.fcx = (st.fcx || []).sort((a, b) => a.t - b.t).slice(-12);
+      st.fcxInit = true;
+    } catch (e) {}
   }
   // einmalig: Bilanzen der letzten Seiten neu lesen (Tagesangriffe „Уранці …“ wurden vorher nicht erfasst)
   if (!st.sumFix) {
@@ -1126,6 +1177,20 @@ async function threatAlert(env, th) {
   await pushAll(env);
   await tgBroadcast(env, (T) => [T.rise(L, T.lvl[L]), ...th.why.map((w) => T.why[w]).filter(Boolean), T.advice, `${T.app}: ${SITE}#news`].join("\n"));
 }
+// Abend- (20 Uhr) und Morgen-Lage (8 Uhr Kyjiw) per Telegram: Stufe, Ausblick mit Beleg, Alarm-Erfahrung, Risiko
+async function tgBriefing(env, th, hist, kind) {
+  const o = th.outlook || {}, d = last24(hist);
+  const al = alarmChance(hist, kind === "eve" ? 12 : 6);
+  await tgBroadcast(env, (T) => {
+    const B = T.brief, src = o.attackItems && o.attackItems[0];
+    return [B[kind], B.lvl(th.level, T.lvl[th.level]),
+      kind === "morn" && d ? B.night(d.hours, d.count) : "",
+      o.attack !== null && o.attack !== undefined ? B.attack[o.attack] : "",
+      src && o.attack >= 2 ? B.src(kyivTime(src.at), src.k || src.x.slice(0, 220)) : "",
+      al ? B.alarm(kind === "eve" ? 12 : 6, al.pct, al.days) : "",
+      o.hitRisk ? B.hit[o.hitRisk.k] : "", B.advice, `${T.app}: ${SITE}`].filter(Boolean).join("\n");
+  });
+}
 // Lagestufe 1–5 aus Meldungen, Alarmdauer und landesweiter Lage
 const LEVEL_NAMES = ["", "calm", "normal", "raised", "high", "critical"];
 function windowCounts(ev, from, to) {
@@ -1144,7 +1209,22 @@ function dayLevel(c, base, night) {
   if (base && c.score <= 0.6 * base && !c.city) return 1;
   return 2;
 }
-function assessThreat(st, last24h, nation) {
+// Wahrscheinlichkeit eines Alarms in der Stadt in den nächsten `h` Stunden: Anteil der letzten Tage (lückenlos erfasst),
+// an denen es im selben Uhrzeit-Fenster Alarm gab.
+function alarmChance(hist, h) {
+  if (!hist) return null;
+  const now = Date.now(), spans = hist.done.concat(hist.open !== null ? [[hist.open, now]] : []);
+  const cover = hist.cover || hist.start;
+  let n = 0, hit = 0;
+  for (let k = 1; k <= 14; k++) {
+    const a = now - k * DAY, b = a + h * 3600e3;
+    if (a < cover) break;
+    n++;
+    if (spans.some(([x, y]) => y > a && x < b)) hit++;
+  }
+  return n >= 3 ? { pct: Math.round((100 * hit) / n), days: n } : null;
+}
+function assessThreat(st, last24h, nation, hist) {
   if (!st || !st.ev) return null;
   const now = Date.now();
   const ready = TG_CHANNELS.every(([, k]) => st.done[k]);
@@ -1153,7 +1233,8 @@ function assessThreat(st, last24h, nation) {
   const nightOf = (k) => st.nights[kyivDay(now - k * DAY)] || null;
   const prev = days.slice(1).map((d) => d.score).sort((a, b) => a - b);
   const base = ready && prev.length ? Math.max(3, prev[Math.floor(prev.length / 2)]) : null; // Median der Vortage
-  const levels = days.map((d, k) => dayLevel(d, base, nightOf(k)));
+  // heute: ein vergangener Großangriff hebt die aktuelle Stufe nicht (läuft er noch, zählt die akute Phase)
+  const levels = days.map((d, k) => dayLevel(d, base, k === 0 ? null : nightOf(k)));
   const c = days[0], h6 = windowCounts(st.ev, now - 6 * 3600e3, now);
   let level = levels[0];
   const why = [];
@@ -1194,8 +1275,31 @@ function assessThreat(st, last24h, nation) {
     level: !st.done.monitor ? null : m72.prepStrong >= 2 || fscore >= 5 ? 3 : fscore >= 3 ? 2 : fscore >= 1 ? 1 : 0, // 0 niedrig … 3 hoch
     prep: m72.prep, strong: m72.prepStrong, bombers: m72.bombers, sinceMassive, score: fscore,
   };
+  // ---------- Prognose für Tschernihiw in drei Zeiträumen ----------
+  // Erfahrungswerte aus 3 Wochen Meldungen (Nov. 2026): Explosion/Einschlag in der Stadt in einem 3-Std.-Fenster ≈ 5 %,
+  // nach einer Meldung „Drohne/Rakete auf/an Tschernihiw“ ≈ 12 %. Großangriffe: Ankündigungen der Beobachter
+  // gingen beiden Großangriffen im Nov. voraus (Ausblick „wahrscheinlich“ jeweils am Vortag).
+  const C = assessCity(st);
+  const towardRecent = (st.city || []).filter((x) => x.k === "toward" && x.t > now - 60 * 60e3);
+  let hitRisk = { k: "low", pct: 5 };
+  if (towardRecent.length) hitRisk = { k: "raised", pct: 12 };
+  if (air && (air.phase === "launched" || air.phase === "bombers")) hitRisk = { k: towardRecent.length ? "high" : "raised", pct: null };
+  if (air && (air.phase === "missilesNorth" || air.phase === "ballisticNorth")) hitRisk = { k: "high", pct: null };
+  const alarm6 = alarmChance(hist, 6);
+  const fcItems = (st.fcx || []).filter((f) => f.t > Math.max(now - 3 * DAY, cut) && !(MON_SUCCESS_RE.test(f.x) && !/ворог (план|готу|заверш)/i.test(f.x)))
+    .sort((a, b) => (a.c === "prepStrong") - (b.c === "prepStrong") || a.t - b.t).slice(-3).reverse().map((f) => ({ at: new Date(f.t).toISOString(), c: f.c, x: f.x, k: keySentence(f.x) }));
+  const outlook = {
+    now: air ? air.phase : towardRecent.length ? "toward" : null,
+    hitRisk, alarm6, towardRecent: towardRecent.length,
+    attack: forecast.level, // 0 wenig wahrscheinlich … 3 wahrscheinlich
+    attackItems: fcItems,
+  };
+  // Gefahrenstufe = höchster Wert aus Jetzt, nächsten Stunden und nächsten Tagen
+  if (towardRecent.length) { level = Math.max(level, 4); why.unshift("towardCity"); }
+  if (forecast.level === 3) { level = Math.max(level, 4); why.push("attackLikely"); }
+  else if (forecast.level === 2) { level = Math.max(level, 3); why.push("attackRaised"); }
   return {
-    level, levelBase, name: LEVEL_NAMES[level], why, trend, base, ready, counts: c, h6, warn, air, forecast, dest: assessDest(st), city: assessCity(st), at: st.at ? new Date(st.at).toISOString() : null, warnAt: strat.length ? new Date(strat[strat.length - 1]).toISOString() : null, massive,
+    level, levelBase, name: LEVEL_NAMES[level], why, trend, base, ready, counts: c, h6, warn, air, forecast, outlook, dest: assessDest(st), city: C, at: st.at ? new Date(st.at).toISOString() : null, warnAt: strat.length ? new Date(strat[strat.length - 1]).toISOString() : null, massive,
     days: days.map((d, k) => ({ ...d, level: levels[k], night: nightOf(k) })),
     lastCity: lastOf(["city", "heavyCity"]), lastHit: lastOf(["boom", "cityHit", "cityHurt"]),
   };
@@ -1324,11 +1428,11 @@ export default {
     } catch (e) {
       return json({ error: "Quellen nicht erreichbar" }, 502);
     }
-    let hist = null, spans = null, threat = null;
-    try { const h = await readHist(env); hist = last24(h); spans = alarms24(h); } catch (e) {}
+    let hist = null, spans = null, threat = null, hRaw = null;
+    try { const h = await readHist(env); hRaw = h; hist = last24(h); spans = alarms24(h); } catch (e) {}
     const nation = areas._nation || null, map = areas._map || null;
     delete areas._nation; delete areas._map;
-    try { if (kv(env)) threat = assessThreat(await kv(env).get("threat3", "json"), hist, nation); } catch (e) {}
+    try { if (kv(env)) threat = assessThreat(await kv(env).get("threat3", "json"), hist, nation, hRaw); } catch (e) {}
     const updated = new Date().toISOString().replace(/\.\d+Z$/, "Z");
     return json({ updated, source, areas, nation, map, last24h: hist, alarms24: spans, threat });
   },
@@ -1344,9 +1448,18 @@ export default {
     // Lagebild aktualisieren; bei Anstieg auf Stufe 4 oder 5 per Telegram warnen
     try {
       const st = await updateThreat(env);
-      const th = assessThreat(st, last24(await readHist(env)), areas._nation || null);
+      const hh = await readHist(env);
+      const th = assessThreat(st, last24(hh), areas._nation || null, hh);
       if (th && th.ready) await threatAlert(env, th);
       if (th) await airDigest(env, st, th.air);
+      // Abend- und Morgen-Lage (je einmal am Tag)
+      const [kd, kt] = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).split(" ");
+      for (const [kind, from] of [["eve", "20:00"], ["morn", "08:00"]]) {
+        if (th && th.ready && kt >= from && kt < from.slice(0, 3) + "10" && (await kv(env).get("brief_" + kind)) !== kd) {
+          await kv(env).put("brief_" + kind, kd);
+          await tgBriefing(env, th, hh, kind);
+        }
+      }
     } catch (e) {}
     // Tageszusammenfassung um 8:00 Uhr Kyjiwer Zeit (einmal pro Tag)
     const kyiv = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }); // "2026-11-24 08:00:12"
