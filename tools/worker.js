@@ -360,7 +360,7 @@ const TG_TEXT = {
     advice: "Будь ласка, будь обережна і йди в укриття при тривозі.",
     fc: "🟠 Прогноз: масована атака найближчими днями ймовірна.",
     fcBody: "Монітори повідомляють, що Росія завершує підготовку. Будь ласка, заряди телефон і павербанк, приготуй воду та теплі речі, при тривозі одразу йди в укриття.",
-    warn: "⚠️ Попередження: Повітряні сили повідомляють про пуски ракет або зліт стратегічної авіації.",
+    warn: "⚠️ Попередження: у повітрі стратегічна авіація або відмічено пуски ракет.",
     warnBody: "Ракети можуть долетіти за 1–3 години, також до Чернігова. Будь ласка, тримай телефон поруч і при тривозі одразу йди в укриття.",
   },
   ru: {
@@ -384,7 +384,7 @@ const TG_TEXT = {
     advice: "Пожалуйста, будь осторожна и иди в укрытие при тревоге.",
     fc: "🟠 Прогноз: массированная атака в ближайшие дни вероятна.",
     fcBody: "Мониторы сообщают, что Россия завершает подготовку. Пожалуйста, заряди телефон и павербанк, приготовь воду и тёплые вещи, при тревоге сразу иди в укрытие.",
-    warn: "⚠️ Предупреждение: Воздушные силы сообщают о пусках ракет или взлёте стратегической авиации.",
+    warn: "⚠️ Предупреждение: в воздухе стратегическая авиация или отмечены пуски ракет.",
     warnBody: "Ракеты могут долететь за 1–3 часа, в том числе до Чернигова. Пожалуйста, держи телефон рядом и при тревоге сразу иди в укрытие.",
   },
   de: {
@@ -408,7 +408,7 @@ const TG_TEXT = {
     advice: "Bitte vorsichtig sein und bei Alarm in den Schutzraum gehen.",
     fc: "🟠 Ausblick: Großangriff in den nächsten Tagen wahrscheinlich.",
     fcBody: "Beobachter melden, dass Russland die Vorbereitung abschließt. Telefon und Powerbank laden, Wasser und warme Sachen bereitlegen, bei Alarm sofort in den Schutzraum.",
-    warn: "⚠️ Vorwarnung: Die Luftwaffe meldet Raketenstarts oder gestartete Langstreckenbomber.",
+    warn: "⚠️ Vorwarnung: Langstreckenbomber in der Luft oder Raketenstarts gemeldet.",
     warnBody: "Raketen können in 1–3 Stunden eintreffen, auch in Tschernihiw. Telefon in der Nähe lassen und bei Alarm sofort in den Schutzraum.",
   },
 };
@@ -511,7 +511,7 @@ function unescapeHtml(s) {
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
 }
 async function fetchText(url, extra = {}) {
-  const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; chernihiv-trip-status/1.0)", ...extra }, cf: { cacheTtl: 300, cacheEverything: true } });
+  const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; chernihiv-trip-status/1.0)", ...extra }, cf: { cacheTtl: /^https:\/\/t\.me\//.test(url) ? 45 : 300, cacheEverything: true } });
   if (!r.ok) throw new Error(url + " " + r.status);
   return r.text();
 }
@@ -579,7 +579,7 @@ async function mediaNews(lang) {
 async function getNews(lang) {
   const key = lang === "de" ? "de" : "uk";
   const c = NEWS_CACHE[key];
-  if (c && Date.now() - c.t < 10 * 60 * 1000) return c.data;
+  if (c && Date.now() - c.t < 90 * 1000) return c.data;
   // je Kanal getrennt, neueste zuerst (die Luftwaffe meldet so oft, dass sie die anderen sonst verdrängt)
   const lists = await Promise.all(TG_CHANNELS.map(([n, k]) => tgPosts(n, k).catch(() => [])));
   const tg = {};
@@ -619,6 +619,10 @@ const MON_RETRO_RE = /\d{1,2} (січня|лютого|березня|квітн
 const MON_STRONG_RE = /(завершив|завершує|завершили|завершують) підготовк|найближч\S* (дн|час|доб)|протягом (доби|найближч)/i;
 const MON_PREP_RE = /підготовк|готу(є|ють)|план(ує|ують)|підвищен\S* загроз|загроз\S* (нанесення )?масован/i;
 const MON_BOMBER_RE = /передислокац|споряджен|виведено .{0,40}носі|носі[їй] .{0,30}(Калібр|ракет)/i;
+// Beobachter melden Bomber in der Luft oder Starts oft früher als die Luftwaffe
+const MON_AIR_RE = /(в повітрі|виліт|зліт|піднят\S*|пускові рубежі|пусков\S* маневр|пуск\S* (крилат|ракет)|відмічено пуск\S* .{0,20}(крилат|ракет|Калібр|Кинджал))/i;
+const MON_PLANE_RE = /Ту-95|Ту-160|Ту-22|МіГ-31|Міг-31|стратегічн|крилат|Калібр|Кинджал/i;
+const monAirborne = (text) => MON_AIR_RE.test(text) && MON_PLANE_RE.test(text) && !/повернул|приземлил|посадк/i.test(text);
 function classifyMonitor(text) {
   if (text.length < 40 || MON_RETRO_RE.test(text)) return null;
   if (MON_STRONG_RE.test(text) && (MON_PREP_RE.test(text) || /масован/i.test(text))) return "prepStrong";
@@ -679,6 +683,7 @@ function takePost(st, kind, p) {
     if (n && n.d) st.nights[kyivDay(p.at)] = [n.d, n.m];
     return;
   }
+  if (kind === "monitor" && monAirborne(p.text) && !st.ev.some(([t, k]) => k === "strat" && Math.abs(t - p.at) < 60000)) st.ev.push([p.at, "strat"]);
   const c = kind === "monitor" ? classifyMonitor(p.text) : classifyLocal(p.text);
   if (!c) return;
   // Dieselbe Nachricht wird oft mehrmals gepostet; mehrere Explosionen kurz hintereinander zählen einmal
@@ -706,6 +711,11 @@ async function updateThreat(env, force) {
         const min = Math.min(...page.map((p) => p.id));
         if (!last || min <= last + 1 || pages >= 4) break;
         page = await tgPage(name, min); pages++;
+      }
+      if (kind === "monitor") {
+        for (const p of page.concat(fresh)) {
+          if (p.id <= last && Date.now() - p.at < 3 * 3600e3 && monAirborne(p.text) && !st.ev.some(([t, k]) => k === "strat" && Math.abs(t - p.at) < 60000)) { st.ev.push([p.at, "strat"]); changed = true; }
+        }
       }
       if (fresh.length) {
         for (const p of fresh) takePost(st, kind, p);
@@ -870,7 +880,7 @@ export default {
 
     if (path === "/news") {
       const lang = new URL(request.url).searchParams.get("lang");
-      return json(await getNews(lang), 200, { "cache-control": "public, max-age=300" });
+      return json(await getNews(lang), 200, { "cache-control": "public, max-age=60" });
     }
     if (path === "/vapid") {
       if (!kv(env)) return json({ error: "Kein KV-Speicher verbunden" }, 503);
