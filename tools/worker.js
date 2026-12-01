@@ -772,7 +772,7 @@ function takePost(st, kind, p) {
   const c = kind === "monitor" ? classifyMonitor(p.text) : classifyLocal(p.text);
   if (!c) return;
   if (kind === "monitor" && !(st.fcx || []).some((f) => f.t === p.at)) { // Belege für den Ausblick (mit Text)
-    st.fcx = (st.fcx || []).concat({ t: p.at, c, x: p.text.replace(/\s+/g, " ").slice(0, 700) }).filter((f) => f.t > Date.now() - 4 * DAY).slice(-12);
+    st.fcx = (st.fcx || []).concat({ t: p.at, c, x: p.text.replace(/\s+/g, " ").slice(0, 1500) }).filter((f) => f.t > Date.now() - 4 * DAY).slice(-12);
   }
   // Dieselbe Nachricht wird oft mehrmals gepostet; mehrere Explosionen kurz hintereinander zählen einmal
   const key = p.text.replace(/\s+/g, " ").slice(0, 60);
@@ -847,19 +847,20 @@ async function updateThreat(env, force) {
     try { for (const p of await tgPage(name)) takeCity(st, src, p); } catch (e) {}
   }
   // einmalig: Belege für den Ausblick (Texte der Beobachter) der letzten Tage nachlesen
-  if (!st.fcxInit) {
+  if (st.fcxInit !== 2) { // 2: Texte bis 1500 Zeichen (der Kernsatz steht oft am Ende)
+    st.fcx = [];
     try {
       let page = await tgPage(MONITOR);
       for (let i = 0; i < 12 && page.length; i++) {
         for (const p of page) {
           const c = Date.now() - p.at < 4 * DAY && classifyMonitor(p.text);
-          if (c && !(st.fcx || []).some((f) => f.t === p.at)) st.fcx = (st.fcx || []).concat({ t: p.at, c, x: p.text.replace(/\s+/g, " ").slice(0, 700) });
+          if (c && !(st.fcx || []).some((f) => f.t === p.at)) st.fcx = (st.fcx || []).concat({ t: p.at, c, x: p.text.replace(/\s+/g, " ").slice(0, 1500) });
         }
         if (Math.min(...page.map((p) => p.at)) < Date.now() - 4 * DAY) break;
         page = await tgPage(MONITOR, Math.min(...page.map((p) => p.id)));
       }
       st.fcx = (st.fcx || []).sort((a, b) => a.t - b.t).slice(-12);
-      st.fcxInit = true;
+      st.fcxInit = 2;
     } catch (e) {}
   }
   // einmalig: Bilanzen der letzten Seiten neu lesen (Tagesangriffe „Уранці …“ wurden vorher nicht erfasst)
