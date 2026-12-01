@@ -493,11 +493,12 @@ async function tgHandle(env, upd) {
     if (r === "locked") return send(T.locked);
     if (r !== "ok") return send(T.wrong);
     await kv(env).put("tgchat:" + chat, JSON.stringify({ t: Date.now(), lang: tgLang(msg.from && msg.from.language_code) }));
+    await tgChatSave(env, chat, tgLang(msg.from && msg.from.language_code));
     return send(T.welcome, tgKeyboard(T));
   }
   try { // Sprache merken (für Warnungen)
     const info = JSON.parse(known), l = tgLang(msg.from && msg.from.language_code);
-    if (info.lang !== l) await kv(env).put("tgchat:" + chat, JSON.stringify({ ...info, lang: l }));
+    if (info.lang !== l) { await kv(env).put("tgchat:" + chat, JSON.stringify({ ...info, lang: l })); await tgChatSave(env, chat, l); }
   } catch (e) {}
   const all = Object.values(TG_TEXT);
   if (all.some((x) => x.ok === text) || /^\/ok\b/.test(text)) {
@@ -865,7 +866,7 @@ async function airScan(st) {
         // für die Lage-Updates auch sonstige Meldungen der Luftwaffe zur Oblast Tschernihiw (z. B. Drohnen)
         if (!it && src === "af" && OBL_RE.test(p.text) && !AIR_SKIP_RE.test(p.text)) it = { ph: "local" };
         if (!it || st.air.some((a) => a.id === src + p.id)) continue;
-        st.air.push({ id: src + p.id, t: p.at, src, ph: it.ph, x: p.text.replace(/\s+/g, " ").slice(0, 160) });
+        st.air.push({ id: src + p.id, t: p.at, s: Date.now(), src, ph: it.ph, x: p.text.replace(/\s+/g, " ").slice(0, 160) });
         changed = true;
       }
       st.okAt = st.okAt || {};
@@ -936,17 +937,17 @@ function assessAir(st) {
   return { phase, rank: AIR_RANK[phase], level: phase === "ballisticNorth" ? 4 : 5, since: new Date(since).toISOString(), items };
 }
 // Stufe 5: alle 2 Min. Lage-Update mit neuen Meldungen, ohne Neues alle 10 Min. „unverändert“
+// Ohne eigenen Speicher (Schreiblimit): Takt aus der Uhrzeit. In jeder geraden Minute gehen die Meldungen raus,
+// die in den 2 Minuten davor erkannt wurden; ohne Neues alle 10 Minuten „unverändert“.
 async function airDigest(env, st, air) {
-  const d = (await kv(env).get("airDigest", "json")) || { at: 0, lastT: 0 };
-  if (!air || air.level < 5) { if (d.at) await kv(env).put("airDigest", JSON.stringify({ at: 0, lastT: 0 })); return; }
-  const now = Date.now();
-  if (now - d.at < 115e3) return;
-  const lastT = d.lastT || now - 10 * 60e3;
-  const fresh = (st.air || []).filter((a) => a.t > lastT && a.ph !== "end").filter((a, i, A) => !A.slice(i + 1).some((b) => b.x === a.x)).slice(-6);
-  if (!fresh.length && now - d.at < 10 * 60e3) return;
-  await kv(env).put("airDigest", JSON.stringify({ at: now, lastT: fresh.length ? fresh[fresh.length - 1].t : lastT }));
+  if (!air || air.level < 5) return;
+  const T0 = Math.floor(Date.now() / 60000) * 60000, min = T0 / 60000;
+  if (min % 2 !== 0) return;
+  const fresh = (st.air || []).filter((a) => (a.s || a.t) >= T0 - 120000 && (a.s || a.t) < T0 && a.ph !== "end")
+    .filter((a, i, A) => !A.slice(i + 1).some((b) => b.x === a.x)).slice(-6);
+  if (!fresh.length && min % 10 !== 0) return;
   await tgBroadcast(env, (T) => [
-    `${T.upd} ${kyivTime(new Date(now).toISOString())} ${T.tzShort} – ${T.airShort[air.phase]}`,
+    `${T.upd} ${kyivTime(new Date(T0).toISOString())} ${T.tzShort} – ${T.airShort[air.phase]}`,
     ...(fresh.length ? fresh.map((a) => `• ${kyivTime(new Date(a.t).toISOString())} ${T.srcName[a.src]}: ${a.x}`) : [T.noNews]),
     T.stay,
   ].join("\n"));
@@ -973,13 +974,30 @@ async function airAlert(env, air) {
 }
 
 // Warnung bei Stufe 4/5: nur wenn die Stufe steigt, höchstens alle 12 Std. auf derselben Stufe
+// Liste der angemeldeten Chats als ein Eintrag (spart Auflisten und Lesen bei jeder Nachricht)
+async function tgChats(env) {
+  let idx = await kv(env).get("tgchats", "json");
+  if (!idx) {
+    idx = [];
+    const list = await kv(env).list({ prefix: "tgchat:" });
+    for (const k of list.keys) {
+      let info = {};
+      try { info = JSON.parse((await kv(env).get(k.name)) || "{}"); } catch (e) {}
+      idx.push({ id: k.name.slice(7), lang: info.lang || "uk" });
+    }
+    await kv(env).put("tgchats", JSON.stringify(idx));
+  }
+  return idx;
+}
+async function tgChatSave(env, chat, lang) {
+  const idx = (await tgChats(env)).filter((c) => c.id !== String(chat));
+  idx.push({ id: String(chat), lang });
+  await kv(env).put("tgchats", JSON.stringify(idx));
+}
 async function tgBroadcast(env, make) {
   if (!env.TG_TOKEN) return;
-  const list = await kv(env).list({ prefix: "tgchat:" });
-  for (const k of list.keys) {
-    let info = {};
-    try { info = JSON.parse((await kv(env).get(k.name)) || "{}"); } catch (e) {}
-    await tgCall(env, "sendMessage", { chat_id: k.name.slice(7), text: make(TG_TEXT[info.lang || "uk"]), disable_web_page_preview: true });
+  for (const c of await tgChats(env)) {
+    await tgCall(env, "sendMessage", { chat_id: c.id, text: make(TG_TEXT[c.lang] || TG_TEXT.uk), disable_web_page_preview: true });
   }
 }
 async function threatAlert(env, th) {
