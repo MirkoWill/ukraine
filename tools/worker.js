@@ -1155,7 +1155,12 @@ function assessThreat(st, last24h, nation) {
   const lastOf = (k) => { for (let i = st.ev.length - 1; i >= 0; i--) if (k.includes(st.ev[i][1])) return new Date(st.ev[i][0]).toISOString(); return null; };
   // Vorwarnung: Raketenstart in den letzten 3 Stunden
   const strat = st.ev.filter(([t, k]) => k === "strat" && t > now - 3 * 3600e3).map(([t]) => t);
-  const air = assessAir(st);
+  let air = assessAir(st);
+  // Angriff vorbei: landesweit wieder übliche Alarmlage und seit 60 Min. keine neue Raketenmeldung → akute Phase endet
+  if (air && air.phase === "launched" && nation && nation.level === "normal") {
+    const lastRel = Math.max(0, ...((st.air || []).filter((a) => AIR_RANK[a.ph] >= 2 || a.ph === "ballistic").map((a) => a.t)));
+    if (Date.now() - lastRel > 60 * 60e3) air = null;
+  }
   const warn = air ? air.since : strat.length ? new Date(strat[0]).toISOString() : null;
   const levelBase = level;
   if (air) { level = Math.max(level, air.level); why.unshift("air_" + air.phase); }
