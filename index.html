@@ -236,8 +236,9 @@ html.locked body{padding-bottom:0}
 .shelterbtn.on{background:#1d2230;color:#fff}
 .lvlscale .seg span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:.6rem!important;line-height:1.1;word-break:break-word}
 .morebtn{display:block;width:100%;margin:4px 0 14px;padding:12px;border-radius:14px;border:1.5px dashed var(--line);background:transparent;color:var(--muted);font-weight:700;cursor:pointer}
+#liveMore{display:flex;flex-direction:column;gap:18px} /* gleiche Abstände wie in der Ansicht selbst */
 #v-live.calm #liveMore{display:none}
-#v-live.calm.more #liveMore{display:block}
+#v-live.calm.more #liveMore{display:flex}
 #v-live.calm #riskRows,#v-live.calm [data-i="riskNote"]{display:none}
 :root[data-theme="dark"]{
   --bg:#111315; --surface:#1b1e22; --ink:#e6e6e0; --muted:#a3a7a0; --line:#2d3137;
