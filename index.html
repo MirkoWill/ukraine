@@ -1112,7 +1112,7 @@ function renderDest(){
 const AIR_RE=/(в повітрі|виліт|зліт|піднят|пускові рубежі|пусков\S* маневр|пуск\S* (крилат|ракет)|відмічено пуск)/i,PLANE_RE=/Ту-95|Ту-160|Ту-22|МіГ-31|Міг-31|стратегічн|крилат|Калібр|Кинджал/i;
 function newsWarn(){
   if(!NEWS||!NEWS.tg)return null;
-  const L=[...(NEWS.tg.monitor||[]),...(NEWS.tg.airforce||[])].filter(p=>Date.now()-Date.parse(p.at)<3*3600e3&&AIR_RE.test(p.text)&&PLANE_RE.test(p.text)&&!/повернул|приземлил|посадк|КАБ|авіабомб/i.test(p.text));
+  const L=[...(NEWS.tg.monitor||[]),...(NEWS.tg.airforce||[])].filter(p=>Date.now()-Date.parse(p.at)<3*3600e3&&AIR_RE.test(p.text)&&PLANE_RE.test(p.text)&&!/повернул|приземлил|посадк|КАБ(?:и|ів|ами|ам|ом)?(?![а-яіїєґА-ЯІЇЄҐ])|авіабомб/i.test(p.text));
   return L.length?L.map(p=>p.at).sort()[0]:null;
 }
 // Ballistische Bedrohung aus dem Norden (Brjansk/Kursk): Ankunft in Minuten. Gilt 30 Min. oder bis zur Entwarnung.

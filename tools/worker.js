@@ -655,7 +655,7 @@ const OUT_RE = /Київщин|на Київ|Бровари|Чорнобил|П�
 const BOOM_RE = /чутно (ще )?вибух/i;
 const HIT_RE = /влучан|атакува|атак\S* по|завда\S* удар|вдари\S* по|удар(у|ом)? по|наслідки атак|падіння\S* .{0,20}(БпЛА|дрон|ракет)|уламк|пошкодж|зруйнов|пожеж/i;
 const HURT_RE = /загину|загибл|поранен|постраждал|травм|забрал\S* житт/i;
-const ATTACK_RE = /атак|удар|обстріл|БпЛА|дрон|безпілот|ракет|Бандерол|шахед|Гербер|герань|КАБ|авіабомб|ворог|росіян|РФ|окупант/i;
+const ATTACK_RE = /атак|удар|обстріл|БпЛА|дрон|безпілот|ракет|Бандерол|шахед|Гербер|герань|КАБ(?:и|ів|ами|ам|ом)?(?![а-яіїєґА-ЯІЇЄҐ])|авіабомб|ворог|росіян|РФ|окупант/i;
 const KILLED_RE = /загину|загибл|забрал\S* житт|вбит|смертельн/i;
 // Vorwarnung: Start von Langstreckenbombern, Marschflugkörpern, Kinschal (kommt 1–3 Std. vor dem Einschlag)
 const STRAT_RE = /стратегічн\S* (авіац|бомбардувальник)|Ту-95|Ту-160|Ту-22|МіГ-31К|Міг-31К|пуск\S* (крилат|ракет)|ракетоносі|носі\S* (крилат|Калібр)/i;
@@ -685,7 +685,7 @@ function classifyMonitor(text) {
 function classifyAir(text) { // Luftwaffe: jede Zeile einzeln (eine Meldung nennt oft mehrere Gebiete)
   if (/ЗБИТО|ПОДАВЛЕНО/.test(text)) return [];
   const out = [];
-  if (/Увага|зліт|пуск/i.test(text) && STRAT_RE.test(text) && !/КАБ|керованих авіаційних бомб/i.test(text)) out.push("strat");
+  if (/Увага|зліт|пуск/i.test(text) && STRAT_RE.test(text) && !/КАБ(?:и|ів|ами|ам|ом)?(?![а-яіїєґА-ЯІЇЄҐ])|керованих авіаційних бомб/i.test(text)) out.push("strat");
   for (const l of text.split(/\n+/)) {
     if (!OBL_RE.test(l) || /^\W*Полтавщин|Полтавщині в р-ні Семенівки/.test(l)) continue;
     const heavy = HEAVY_RE.test(l), city = CITY_RE.test(l) && !/з Чернігівщини|повз Чернігів/.test(l);
@@ -804,11 +804,13 @@ async function updateThreat(env, force) {
 // Quellen: Luftwaffe (offiziell) und єРадар (inoffiziell, meldet Bomber oft früher).
 // Phasen: bombers (Bomber in der Luft) → launched (Raketen gestartet / unterwegs)
 //         → ballisticNorth (ballistische Bedrohung aus Brjansk/Kursk/Norden) → missilesNorth (Raketen über der Oblast Tschernihiw)
-const AIR_SKIP_RE = /ЗБИТО|ПОДАВЛЕНО|КАБ|авіабомб|керованих авіаційних|\d{1,2} (листопада|грудня|січня|лютого) \d{4} року|поки що ₚосія|так звана ₚосія/i;
+const KAB_RE = /КАБ(?:и|ів|ами|ам|ом)?(?![а-яіїєґА-ЯІЇЄҐ])|авіабомб|керованих авіаційних/i;
+const AIR_SKIP_RE = /ЗБИТО|ПОДАВЛЕНО|\d{1,2} (листопада|грудня|січня|лютого) \d{4} року|поки що ₚосія|так звана ₚосія/i;
 const AIR_NORTH_RE = /Брянськ|Курськ|півн|Чернігів|Чернігов/i;
 const AIR_LAUNCH_DONE_RE = /(відмічено|здійснено|зафіксовано|ймовірно здійснено)\s+(\S+\s+){0,3}пуск|пуски\s+(\S+\s+){0,2}(крилат|ракет)|хвил\S* пусків/i;
 const MISSILE_WORD_RE = /ракет|Калібр|крилат|балісти|Х-101|Х-555|Кинджал|Циркон|Іскандер|швидкісн/i;
 function airLine(l) { // eine Zeile → Phase oder null
+  if (KAB_RE.test(l)) return null; // Gleitbomben (Front), andere Zeilen derselben Meldung zählen weiter
   if (/(МіГ-31К|Міг-31К)/i.test(l) && /зліт|в повітрі/i.test(l)) return "ballistic";
   if (/Загроза (застосування )?балісти|балістичн\S* ракет|Балістика|Вихід балістики|швидкісн\S* ціл/i.test(l))
     return OBL_RE.test(l) ? "missilesNorth" : AIR_NORTH_RE.test(l) ? "ballisticNorth" : "ballistic";
@@ -817,7 +819,7 @@ function airLine(l) { // eine Zeile → Phase oder null
   // Marschflugkörper-Welle (Start oder unterwegs) betrifft das ganze Land
   if (AIR_LAUNCH_DONE_RE.test(l) || /крилат\S* ракет|Калібр|Х-101|Х-555/i.test(l)) return OBL_RE.test(l) ? "missilesNorth" : "launched";
   // einzelne Rakete: nur relevant, wenn im Norden/über der Oblast
-  if (/(^|\s)Ракет[аи]? (на|з|в|у|над|через|повз)\s/i.test(l)) return OBL_RE.test(l) ? "missilesNorth" : "ballistic";
+  if (/(^|[^а-яіїєґА-ЯІЇЄҐ])Ракет[аи]? (на|з|в|у|над|через|повз)\s/i.test(l)) return OBL_RE.test(l) ? "missilesNorth" : "ballistic";
   return null;
 }
 const LINE_RANK = { ballistic: 0, launched: 1, ballisticNorth: 2, missilesNorth: 3 };
@@ -896,11 +898,12 @@ const DEST_RE = {
 };
 function destOf(line) { return Object.keys(DEST_RE).filter((k) => DEST_RE[k].test(line)); }
 function takeDest(st, p) {
-  if (/ЗБИТО|ПОДАВЛЕНО|КАБ|авіабомб/i.test(p.text)) return false;
+  if (/ЗБИТО|ПОДАВЛЕНО/i.test(p.text)) return false;
   st.dest = st.dest || [];
   if (st.dest.some((d) => d.id === p.id)) return false;
   const out = [];
   for (const l of p.text.split(/\n+/)) {
+    if (KAB_RE.test(l)) continue;
     const missile = /ракет|Калібр|крилат|балісти|швидкісн|Х-\d|Кинджал|Бандерол/i.test(l);
     if (!missile && !/БпЛА|Шахед|Shahed|дрон|Гербер/i.test(l)) continue;
     const r = destOf(l);
