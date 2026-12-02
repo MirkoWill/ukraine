@@ -773,6 +773,8 @@ function classifyMonitor(text) {
   // Gleitbomben (Front/Süden) sagen nichts über Großangriffe auf Tschernihiw/Kiew; nur zählen, wenn zugleich „масован“ angekündigt wird
   if (KAB_RE.test(text) && !/масован\S* (ракет|удар|атак)/i.test(text.replace(/[^.]*КАБ[^.]*\./g, ""))) return null;
   if (MON_STRONG_RE.test(text) && (MON_PREP_RE.test(text) || /масован/i.test(text))) return "prepStrong";
+  // zeitlich konkrete Warnung: „heute Nacht / diese Nacht … Gefahr eines (ballistischen) Angriffs“
+  if (/сьогодні вночі|цієї ночі|найближчої ночі|сьогодні ввечері/i.test(text) && /загроз|не ігноруйте/i.test(text) && /балісти|ракет|масован|удар/i.test(text)) return "prepStrong";
   if (MON_PREP_RE.test(text) && /масован|балісти|ракет|удар/i.test(text)) return "prep";
   if (MON_BOMBER_RE.test(text)) return "bombers";
   return null;
