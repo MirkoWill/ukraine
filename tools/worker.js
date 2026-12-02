@@ -733,7 +733,7 @@ const OUT_RE = /Київщин|на Київ|Бровари|Чорнобил|П�
 const BOOM_RE = /чутно (ще )?вибух/i;
 const HIT_RE = /влучан|атакува|атак\S* по|завда\S* удар|вдари\S* по|удар(у|ом)? по|наслідки атак|падіння\S* .{0,20}(БпЛА|дрон|ракет)|уламк|пошкодж|зруйнов|пожеж/i;
 const HURT_RE = /загину|загибл|поранен|постраждал|травм|забрал\S* житт/i;
-const ATTACK_RE = /атак|удар|обстріл|БпЛА|дрон|безпілот|ракет|Бандерол|шахед|Гербер|герань|КАБ(?:и|ів|ами|ам|ом)?(?![а-яіїєґА-ЯІЇЄҐ])|авіабомб|ворог|росіян|РФ|окупант/i;
+const ATTACK_RE = /атак|удар|обстріл|влучан|акубаротравм|БпЛА|дрон|безпілот|ракет|Бандерол|шахед|Гербер|герань|КАБ(?:и|ів|ами|ам|ом)?(?![а-яіїєґА-ЯІЇЄҐ])|авіабомб|ворог|росіян|РФ|окупант/i;
 const KILLED_RE = /загину|загибл|забрал\S* житт|вбит|смертельн/i;
 // Vorwarnung: Start von Langstreckenbombern, Marschflugkörpern, Kinschal (kommt 1–3 Std. vor dem Einschlag)
 const STRAT_RE = /стратегічн\S* (авіац|бомбардувальник)|Ту-95|Ту-160|Ту-22|МіГ-31К|Міг-31К|пуск\S* (крилат|ракет)|ракетоносі|носі\S* (крилат|Калібр)/i;
@@ -997,7 +997,7 @@ function takeCity(st, src, p) {
   const its = cityItems(p.text, src);
   const old = st.city.find((c) => c.id === src + p.id);
   if (old) { // schon erfasst; nur neu einordnen, wenn die Erkennung inzwischen „Einschlag“ statt „Strom“ ergibt
-    if (!(old.k === "power" && its[0] && its[0].k === "impact")) return false;
+    if (!((old.k === "power" || old.k === "info") && its[0] && its[0].k === "impact")) return false;
     st.city = st.city.filter((c) => c.id !== src + p.id);
   }
   // Einschläge laut Stadtrat zählen auch für die Gefahrenstufe
