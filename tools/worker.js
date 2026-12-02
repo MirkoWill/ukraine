@@ -946,7 +946,9 @@ function cityItems(text, src) {
     return out;
   }
   if (src === "rada") {
-    if (POWER_RE.test(text)) out.push({ k: "power", x: text });
+    // Angriff mit Schäden in der Stadt (z. B. „Внаслідок ворожої атаки пошкоджено об’єкт енергетики“) = Einschlag
+    if (HIT_RE.test(text) && ATTACK_RE.test(text) && !NOT_RE.test(text)) out.push({ k: "impact", h: HURT_RE.test(text) && !NOHURT_RE.test(text) ? 1 : 0, x: text });
+    else if (POWER_RE.test(text)) out.push({ k: "power", x: text });
     else if (CITY_INFO_RE.test(text)) out.push({ k: "info", x: text });
     return out;
   }
@@ -972,6 +974,8 @@ function takeCity(st, src, p) {
   st.city = st.city || [];
   if (Date.now() - p.at > DAY || st.city.some((c) => c.id === src + p.id)) return false;
   const its = cityItems(p.text, src);
+  // Einschläge laut Stadtrat zählen auch für die Gefahrenstufe
+  if (src === "rada") for (const it of its) if (it.k === "impact" && !st.ev.some(([t, k]) => (k === "cityHit" || k === "cityHurt") && Math.abs(t - p.at) < 30 * 60e3)) st.ev.push([p.at, it.h ? "cityHurt" : "cityHit"]);
   its.forEach((it, i) => st.city.push({ id: src + p.id + (i ? "_" + i : ""), t: p.at, src, k: it.k, m: it.m || 0, h: it.h || 0, x: it.x.replace(/\s+/g, " ").slice(0, 240) }));
   if (!its.length) return false;
   st.city = st.city.filter((c) => c.t > Date.now() - DAY).sort((a, b) => a.t - b.t).slice(-80);
