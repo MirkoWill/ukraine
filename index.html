@@ -944,7 +944,8 @@ function newsTime(iso){if(!iso)return "";const d=new Date(iso),today=new Date().
   return (today?"":d.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",timeZone:"Europe/Kyiv"})+" ")+localTime(iso)}
 async function loadNews(force){
   if(!force&&NEWS&&Date.now()-newsAt<90*1000){renderNews();return}
-  try{const r=await fetch(WORKER+"/news?lang="+(lang==="de"?"de":"uk"),{cache:"no-store"});NEWS=await r.json();newsAt=Date.now()}catch(e){NEWS=NEWS||{error:true}}
+  try{const r=await fetch(WORKER+"/news?lang="+(lang==="de"?"de":"uk"),{cache:"no-store"});NEWS=await r.json();newsAt=Date.now();
+    try{localStorage.setItem("newsCache_"+(lang==="de"?"de":"uk"),JSON.stringify(NEWS))}catch(e){}}catch(e){NEWS=NEWS||{error:true}}
   renderNews();
 }
 /* ---------- Lage auf einen Blick: Gefahrenstufe, Entwicklung, Zusammenfassung ---------- */
@@ -1504,6 +1505,8 @@ $("gateForm").onsubmit=async e=>{
   $("gateBtn").disabled=false;
 };
 $("themeBtn").onclick=cycleTheme;renderThemeBtn();
+// zuletzt geladene News sofort zeigen (bis 30 Min. alt), frische kommen im Hintergrund
+try{const c=JSON.parse(localStorage.getItem("newsCache_"+(lang==="de"?"de":"uk"))||"null");if(c&&c.at&&Date.now()-Date.parse(c.at)<30*60e3){NEWS=c;setTimeout(renderNews,0)}}catch(e){}
 $("moreBtn").onclick=()=>{liveMore=!liveMore;renderCalm();if(!liveMore)window.scrollTo(0,0)};
 setInterval(()=>{const th=themeNow();if(document.documentElement.getAttribute("data-theme")!==th)document.documentElement.setAttribute("data-theme",th)},60000);
 applyText();route();loadLive();loadAlive();renderKm();initPush();saveLang();migrateOldPin();loadNews();

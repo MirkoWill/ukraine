@@ -700,27 +700,46 @@ async function mediaNews(lang) {
   list.count = count;
   return list;
 }
-async function getNews(lang) {
-  const key = lang === "de" ? "de" : "uk";
-  const c = NEWS_CACHE[key];
-  if (c && Date.now() - c.t < 90 * 1000) return c.data;
+// News frisch zusammenstellen: alle Quellen gleichzeitig (vorher nacheinander, bis zu 6 s)
+async function buildNews(key) {
+  const [lists, mon, news, power, mapLists] = await Promise.all([
+    Promise.all(TG_CHANNELS.map(([n, k]) => tgPosts(n, k).catch(() => []))),
+    tgPosts(MONITOR, "monitor", (x) => x.length >= 60 && MONITOR_RE.test(x)).catch(() => []),
+    mediaNews(key).catch(() => []),
+    getPower().catch(() => null),
+    Promise.all(MAP_CHANNELS.map(([n, l]) => mapPosts(n, l).then((L) => L.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 1)).catch(() => []))),
+  ]);
   // je Kanal getrennt, neueste zuerst (die Luftwaffe meldet so oft, dass sie die anderen sonst verdrängt)
-  const lists = await Promise.all(TG_CHANNELS.map(([n, k]) => tgPosts(n, k).catch(() => [])));
   const tg = {};
   TG_CHANNELS.forEach(([, k], i) => { tg[k] = lists[i].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, k === "airforce" ? 8 : 5); });
   // Beobachter: Einschätzungen der letzten 3 Tage, ohne Wiederholungen und Kurzmeldungen
-  const mon = await tgPosts(MONITOR, "monitor", (x) => x.length >= 60 && MONITOR_RE.test(x)).catch(() => []);
   tg.monitor = mon.filter((p, i) => Date.now() - Date.parse(p.at) < 3 * DAY && !mon.slice(i + 1).some((q) => q.text.replace(/\s+/g, " ").slice(0, 80) === p.text.replace(/\s+/g, " ").slice(0, 80)))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4);
-  const news = await mediaNews(key).catch(() => []);
-  // Stromplan von Tschernihiwoblenerho: Grafik für heute und morgen (neueste je Datum) + letzte Ausfallmeldung
-  const power = await getPower().catch(() => null);
-  // je Kanal nur die neueste Karte
-  const maps = (await Promise.all(MAP_CHANNELS.map(([n, l]) => mapPosts(n, l).then((L) => L.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 1)).catch(() => [])))).flat()
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const data = { at: new Date().toISOString(), tg, maps, power, news, sources: news.count || null };
-  if (lists.some((l) => l.length) || news.length) NEWS_CACHE[key] = { t: Date.now(), data };
+  const maps = mapLists.flat().sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const ok = lists.some((l) => l.length) || news.length;
+  return { data: { at: new Date().toISOString(), tg, maps, power, news, sources: news.count || null }, ok };
+}
+// Schnell ausliefern: Speicher im Worker → vorbereitete Fassung im KV (alle 2 Min. vom Minutenlauf erneuert) → frisch
+async function getNews(lang, env, ctx) {
+  const key = lang === "de" ? "de" : "uk";
+  const c = NEWS_CACHE[key];
+  if (c && Date.now() - c.t < 90 * 1000) return c.data;
+  if (env && kv(env)) {
+    const s = await kv(env).get("news_" + key, "json");
+    if (s && Date.now() - Date.parse(s.at) < 10 * 60e3) {
+      NEWS_CACHE[key] = { t: Date.parse(s.at), data: s };
+      // älter als 2 Min.: im Hintergrund erneuern, Antwort trotzdem sofort
+      if (Date.now() - Date.parse(s.at) > 120e3 && ctx) ctx.waitUntil(refreshNews(env, key));
+      return s;
+    }
+  }
+  const { data, ok } = await buildNews(key);
+  if (ok) { NEWS_CACHE[key] = { t: Date.now(), data }; if (env && kv(env)) await kv(env).put("news_" + key, JSON.stringify(data)); }
   return data;
+}
+async function refreshNews(env, key) {
+  const { data, ok } = await buildNews(key);
+  if (ok) { NEWS_CACHE[key] = { t: Date.now(), data }; await kv(env).put("news_" + key, JSON.stringify(data)); }
 }
 
 // ---------- Lagebild: Telegram-Meldungen laufend auswerten ----------
@@ -1476,7 +1495,7 @@ export default {
     }
     if (path === "/news") {
       const lang = new URL(request.url).searchParams.get("lang");
-      return json(await getNews(lang), 200, { "cache-control": "public, max-age=60" });
+      return json(await getNews(lang, env, ctx), 200, { "cache-control": "public, max-age=60" });
     }
     if (path === "/vapid") {
       if (!kv(env)) return json({ error: "Kein KV-Speicher verbunden" }, 503);
@@ -1601,6 +1620,8 @@ export default {
       const th = assessThreat(st, last24(hh), areas._nation || null, hh);
       if (th && th.ready) await threatAlert(env, th);
       if (th) await airDigest(env, st, th.air);
+      // News vorbereiten: jede Minute eine Sprache, also jede Sprache alle 2 Min. frisch
+      ctx.waitUntil(refreshNews(env, new Date().getUTCMinutes() % 2 ? "de" : "uk").catch(() => {}));
       if (th && th.ready && new Date().getUTCMinutes() < 5) await snapshot(env, th, areas._nation || null, areas.chernihiv_city.status === "alert");
       // Abend- und Morgen-Lage (je einmal am Tag)
       const [kd, kt] = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).split(" ");
