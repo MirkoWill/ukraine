@@ -1,0 +1,37 @@
+# Spielt den Cloudflare Worker automatisch ein, sobald tools/worker.js auf main geändert wird.
+# Einmalig nötig: Repository-Secrets CLOUDFLARE_API_TOKEN (Vorlage „Edit Cloudflare Workers“)
+# und CLOUDFLARE_ACCOUNT_ID. Der Telegram-Token und alle gespeicherten Daten bleiben bei Cloudflare.
+name: Worker einspielen
+on:
+  push:
+    branches: [main]
+    paths: [tools/worker.js, wrangler.toml, .github/workflows/deploy-worker.yml]
+  workflow_dispatch:
+concurrency: deploy-worker
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: KV-Speicher „ukraine-hist“ suchen
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          id=$(curl -fsS -H "Authorization: Bearer $CF_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/storage/kv/namespaces?per_page=100" \
+            | jq -r '.result[] | select(.title=="ukraine-hist") | .id' | head -n1)
+          if [ -z "$id" ]; then echo "KV-Speicher ukraine-hist nicht gefunden" >&2; exit 1; fi
+          sed -i "s/__KV_ID__/$id/" wrangler.toml
+      - name: Einspielen
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+      - name: Kurz prüfen
+        run: |
+          sleep 20
+          curl -fsS https://ukraine-alarm.plain-paper-0d28.workers.dev/ | jq -e '.areas.chernihiv_city.status' >/dev/null && echo "Worker antwortet"

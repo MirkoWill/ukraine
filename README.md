@@ -26,3 +26,13 @@ Quelle: [ukrainian-air-raid-sirens-dataset](https://github.com/Vadimkin/ukrainia
 curl -L -o official.csv https://raw.githubusercontent.com/Vadimkin/ukrainian-air-raid-sirens-dataset/main/datasets/official_data_en.csv
 python3 tools/analyze.py official.csv data/stats.json
 ```
+
+## Worker automatisch einspielen
+
+Ändert sich `tools/worker.js` auf `main`, spielt `.github/workflows/deploy-worker.yml` den Worker mit `wrangler.toml` ein.
+Einmalig nötig (GitHub → Settings → Secrets and variables → Actions):
+
+- `CLOUDFLARE_API_TOKEN`: Cloudflare → My Profile → API Tokens → Create Token → Vorlage „Edit Cloudflare Workers“
+- `CLOUDFLARE_ACCOUNT_ID`: Cloudflare → Workers & Pages → Übersicht, rechts „Account ID“
+
+Der Telegram-Token (Secret `TG_TOKEN`) und die gespeicherten Daten bleiben bei Cloudflare.
