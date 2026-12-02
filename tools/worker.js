@@ -972,8 +972,13 @@ function cityItems(text, src) {
 }
 function takeCity(st, src, p) {
   st.city = st.city || [];
-  if (Date.now() - p.at > DAY || st.city.some((c) => c.id === src + p.id)) return false;
+  if (Date.now() - p.at > DAY) return false;
   const its = cityItems(p.text, src);
+  const old = st.city.find((c) => c.id === src + p.id);
+  if (old) { // schon erfasst; nur neu einordnen, wenn die Erkennung inzwischen „Einschlag“ statt „Strom“ ergibt
+    if (!(old.k === "power" && its[0] && its[0].k === "impact")) return false;
+    st.city = st.city.filter((c) => c.id !== src + p.id);
+  }
   // Einschläge laut Stadtrat zählen auch für die Gefahrenstufe
   if (src === "rada") for (const it of its) if (it.k === "impact" && !st.ev.some(([t, k]) => (k === "cityHit" || k === "cityHurt") && Math.abs(t - p.at) < 30 * 60e3)) st.ev.push([p.at, it.h ? "cityHurt" : "cityHit"]);
   its.forEach((it, i) => st.city.push({ id: src + p.id + (i ? "_" + i : ""), t: p.at, src, k: it.k, m: it.m || 0, h: it.h || 0, x: it.x.replace(/\s+/g, " ").slice(0, 240) }));
