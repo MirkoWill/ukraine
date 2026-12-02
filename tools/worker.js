@@ -576,6 +576,41 @@ async function mapPosts(name, label) {
   }
   return out;
 }
+// ---------- Stromplan (Графік погодинних відключень) ----------
+const UA_MONTHS = { січня: 1, лютого: 2, березня: 3, квітня: 4, травня: 5, червня: 6, липня: 7, серпня: 8, вересня: 9, жовтня: 10, листопада: 11, грудня: 12 };
+function planDate(text, at) { // „на 2 грудня“ / „2 грудня в області“ / „02.12“ → "2026-12-02"
+  const y = +kyivDay(at).slice(0, 4);
+  let m = text.match(/(\d{1,2})\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)/i);
+  if (m) return `${y}-${String(UA_MONTHS[m[2].toLowerCase()]).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  m = text.match(/\b(\d{2})\.(\d{2})\.(20\d\d)\b/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  return null;
+}
+async function getPower() {
+  let html = await fetchText("https://t.me/s/chernigivoblenergo");
+  const min = Math.min(...[...html.matchAll(/data-post="[^"/]+\/(\d+)"/g)].map((x) => +x[1]));
+  if (isFinite(min)) html += await fetchText("https://t.me/s/chernigivoblenergo?before=" + min).catch(() => "");
+  const plans = {}, notices = [];
+  for (const p of html.split('<div class="tgme_widget_message_wrap').slice(1)) {
+    const id = (p.match(/data-post="([^"]+)"/) || [])[1], at = (p.match(/<time datetime="([^"]+)"/) || [])[1];
+    const img = (p.match(/tgme_widget_message_photo_wrap[^>]*background-image:url\('(https:\/\/cdn\d?\.telesco\.pe\/file\/[^']+)'\)/) || [])[1] || null;
+    const m = p.match(/<div class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/);
+    const text = m ? unescapeHtml(m[1].replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")).trim() : "";
+    if (!id || !at || Date.now() - Date.parse(at) > 2 * DAY) continue;
+    const item = { at: new Date(at).toISOString(), img, url: "https://t.me/" + id, text: text.slice(0, 600) };
+    if (img && /Графік\S* погодинних|ГПВ/i.test(text)) {
+      // Teilpläne nur für andere Bezirke betreffen Tschernihiw nicht
+      if (/для\s+(Ніжинськ|Прилуцьк|Корюківськ|Новгород)/i.test(text) && !/Чернігів/i.test(text)) continue;
+      const d = planDate(text, Date.parse(at)) || kyivDay(Date.parse(at));
+      if (!plans[d] || plans[d].at < item.at) plans[d] = { date: d, ...item };
+    } else if (/знеструмлен|відключен\S* електро|аварійн\S* відключ/i.test(text) && Date.now() - Date.parse(at) < DAY) {
+      notices.push(item);
+    }
+  }
+  const today = kyivDay(Date.now()), tomorrow = kyivDay(Date.now() + DAY);
+  const notice = notices.sort((a, b) => (a.at < b.at ? 1 : -1))[0] || null;
+  return { today: plans[today] || null, tomorrow: plans[tomorrow] || null, notice };
+}
 // Ukrainische Medien: nur bekannte, seriöse Quellen (Google News liefert sonst auch Fahrpläne, Sport, Werbung)
 const NEWS_UK_OK = /(^|\.)(suspilne\.media|ukrinform\.ua|che\.cn\.ua|cntime\.cn\.ua|cheline\.com\.ua|gorod\.cn\.ua|fakty\.com\.ua|5\.ua|pravda\.com\.ua|unian\.ua|rbc\.ua|nv\.ua|zn\.ua|hromadske\.ua|lb\.ua|liga\.net|tsn\.ua|24tv\.ua|censor\.net|radiosvoboda\.org|bbc\.com|kyivindependent\.com|interfax\.com\.ua|rubryka\.com|ua\.news)$/;
 const NEWS_UK_TOPIC = /атак|обстріл|удар|дрон|БпЛА|безпілот|ракет|тривог|вибух|загибл|поранен|світл|відключ|енерг|евакуац|ОВА|Чаус|шахед|балістик|комендант|ворог|ППО|укритт/i;
@@ -678,22 +713,8 @@ async function getNews(lang) {
   tg.monitor = mon.filter((p, i) => Date.now() - Date.parse(p.at) < 3 * DAY && !mon.slice(i + 1).some((q) => q.text.replace(/\s+/g, " ").slice(0, 80) === p.text.replace(/\s+/g, " ").slice(0, 80)))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4);
   const news = await mediaNews(key).catch(() => []);
-  // Stromplan (Grafik der Abschaltungen) von Tschernihiwoblenerho, neueste der letzten 24 Std.
-  const power = await (async () => {
-    try {
-      const h = await fetchText("https://t.me/s/chernigivoblenergo");
-      let best = null;
-      for (const p of h.split('<div class="tgme_widget_message_wrap').slice(1)) {
-        const id = (p.match(/data-post="([^"]+)"/) || [])[1], at = (p.match(/<time datetime="([^"]+)"/) || [])[1];
-        const img = (p.match(/tgme_widget_message_photo_wrap[^>]*background-image:url\('(https:\/\/cdn\d?\.telesco\.pe\/file\/[^']+)'\)/) || [])[1];
-        const m = p.match(/<div class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/);
-        const text = m ? unescapeHtml(m[1].replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")).trim() : "";
-        if (!id || !at || !/ГПВ|графік|відключен|знеструм/i.test(text) || Date.now() - Date.parse(at) > DAY) continue;
-        best = { at: new Date(at).toISOString(), img: img || null, url: "https://t.me/" + id, text: text.slice(0, 600) };
-      }
-      return best;
-    } catch (e) { return null; }
-  })();
+  // Stromplan von Tschernihiwoblenerho: Grafik für heute und morgen (neueste je Datum) + letzte Ausfallmeldung
+  const power = await getPower().catch(() => null);
   // je Kanal nur die neueste Karte
   const maps = (await Promise.all(MAP_CHANNELS.map(([n, l]) => mapPosts(n, l).then((L) => L.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 1)).catch(() => [])))).flat()
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
