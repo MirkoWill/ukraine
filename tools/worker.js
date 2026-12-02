@@ -1281,7 +1281,7 @@ function windowCounts(ev, from, to) {
 }
 function dayLevel(c, base, night) {
   const massive = night && (night[0] >= 300 || night[1] >= 20);
-  if (c.cityHurt) return 5;
+  if (c.cityHurt) return 4; // Verletzte/Tote in der Stadt: 24 Std. mind. Stufe 4, die ersten 6 Std. Stufe 5 (siehe assessThreat)
   if (c.heavyCity && (c.boom || c.cityHit || massive)) return 5;
   if (c.cityHit || c.boom || c.killed || c.heavyCity || massive || (base && c.score >= 2 * base)) return 4;
   if (c.city >= 3 || c.heavy || c.hurt || (base && c.score >= 1.3 * base)) return 3;
@@ -1318,6 +1318,7 @@ function assessThreat(st, last24h, nation, hist) {
   let level = levels[0];
   const why = [];
   if (c.cityHurt) why.push("cityHurt");
+  if (h6.cityHurt) level = Math.max(level, 5);
   if (h6.heavyCity) { level = Math.max(level, 4); why.push("heavyCity6"); }
   if (h6.boom || h6.cityHit) why.push("hit6");
   if (nation && nation.level === "major") { level = Math.max(level, 4); why.push("nationMajor"); }
