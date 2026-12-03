@@ -815,7 +815,10 @@ function classifyAir(text) { // Luftwaffe: jede Zeile einzeln (eine Meldung nenn
   }
   return out;
 }
+// Verwaltungsmeldungen über Hilfe/Entschädigung nach früheren Angriffen – kein neuer Einschlag
+const AID_RE = /допомог|виплат|компенсац|виділили|виділен|виконавч\S* комітет|ухвалив|рішенн|відшкодув|єВідновлен|відбудов/i;
 function classifyLocal(text) { // Suspilne / Gebietsverwaltung: Folgen von Angriffen
+  if (AID_RE.test(text)) return null;
   if (NOT_RE.test(text) || /Повітряних сил/.test(text) || text.length > 700) return null;
   const city = CITY_RE.test(text);
   if (BOOM_RE.test(text)) return city ? "boom" : null;
@@ -970,6 +973,12 @@ async function updateThreat(env, force) {
   if (!st.fixKab) {
     st.ev = st.ev.filter(([t, k]) => !(k === "cityHit" && Math.abs(t - Date.parse("2026-12-01T06:49:03Z")) < 5 * 60e3));
     st.fixKab = true;
+  }
+  // einmalige Korrektur: Suspilne 3.12.2026, 16:15 Kyjiw „виділили грошову допомогу … пошкоджених атаками“ war kein Einschlag
+  if (!st.fixAid) {
+    st.ev = st.ev.filter(([t, k]) => !(k === "cityHit" && Math.abs(t - Date.parse("2026-12-03T14:15:21Z")) < 5 * 60e3));
+    st.city = (st.city || []).map((c) => (c.k === "impact" && AID_RE.test(c.x) ? { ...c, k: "info" } : c));
+    st.fixAid = true; changed = true;
   }
   const keep = Date.now() - KEEP_DAYS * DAY;
   st.ev = st.ev.filter(([t]) => t > keep).sort((a, b) => a[0] - b[0]);
