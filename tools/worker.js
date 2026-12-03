@@ -387,7 +387,11 @@ const TG_TEXT = {
       attack: ["Масована атака найближчими днями: малоймовірна.", "Масована атака найближчими днями: можлива.", "Масована атака найближчими днями: підвищена ймовірність.", "Масована атака найближчими днями: ймовірна."],
       src: (t, x) => `Монітори (неофіційно), ${t}: «${x}»`, alarm: (h, p, n) => `Тривога в місті в найближчі ${h} год: у ${p} % з останніх ${n} днів у цей час.`,
       hit: { low: "Ризик вибуху чи влучання в місті: низький (≈5 % за 3 год).", raised: "Ризик вибуху чи влучання в місті: підвищений.", high: "Ризик вибуху чи влучання в місті: високий." },
-      night: (h, c) => `За добу: ${h} год під тривогою, тривог: ${c}.`, advice: "При тривозі — одразу в коридор чи ванну (дві стіни від вулиці)." },
+      night: (h, c) => `За добу: ${h} год під тривогою, тривог: ${c}.`, advice: "При тривозі — одразу в коридор чи ванну (дві стіни від вулиці).",
+      since: (t) => `За останні 12 год (з ${t}):`, prev: (a) => `(у попередньому зведенні: ${a}/5)`, alarms: (h, c) => `• Тривога в місті: ${h} год, тривог: ${c}.`, noAlarm: "• Тривоги в місті не було.",
+      toward: (n, t) => `• Курсом на Чернігів: ${n} повідомл. (останнє о ${t}).`, noToward: "• Курсом на Чернігів нічого не летіло.", impact: (n, x) => `• Влучання/вибухи в місті: ${n}. «${x}»`, noImpact: "• Влучань у місті не повідомляли.",
+      obl: (n, h) => `• Удари по області: ${n} повідомл.${h ? `, з постраждалими: ${h}` : ""}.`, nat: (d, m) => `• Уночі по Україні: ${d} дронів, ${m} ракет.`,
+      fcNew: "Нове від моніторів", fcOld: (d) => `Нових ознак підготовки з минулого зведення немає (останні: ${d}).`, powT: (u) => `💡 Графік відключень на завтра вже є: ${u}`, powN: "💡 Графік на завтра ще не опубліковано (зазвичай пізно ввечері).", powCh: (n) => `💡 Сьогодні вже ${n} змін у графіку відключень — див. застосунок.` },
     upd: "🔴 Оновлення", tzShort: "(Київ)", noNews: "Нових повідомлень немає, ситуація без змін.", stay: "При тривозі — у безпечному місці до відбою.",
     airShort: { bombers: "бомбардувальники в повітрі", launched: "триває ракетна атака", ballisticNorth: "балістика з півночі", missilesNorth: "ракети над Чернігівщиною" },
     airEnd: "🟢 Гострої ракетної загрози більше не повідомляють. Залишати безпечне місце лише після відбою тривоги.",
@@ -423,7 +427,11 @@ const TG_TEXT = {
       attack: ["Массированная атака в ближайшие дни: маловероятна.", "Массированная атака в ближайшие дни: возможна.", "Массированная атака в ближайшие дни: повышенная вероятность.", "Массированная атака в ближайшие дни: вероятна."],
       src: (t, x) => `Мониторы (неофициально), ${t}: «${x}»`, alarm: (h, p, n) => `Тревога в городе в ближайшие ${h} ч: в ${p} % из последних ${n} дней в это время.`,
       hit: { low: "Риск взрыва или попадания в городе: низкий (≈5 % за 3 ч).", raised: "Риск взрыва или попадания в городе: повышенный.", high: "Риск взрыва или попадания в городе: высокий." },
-      night: (h, c) => `За сутки: ${h} ч под тревогой, тревог: ${c}.`, advice: "При тревоге — сразу в коридор или ванную (две стены от улицы)." },
+      night: (h, c) => `За сутки: ${h} ч под тревогой, тревог: ${c}.`, advice: "При тревоге — сразу в коридор или ванную (две стены от улицы).",
+      since: (t) => `За последние 12 ч (с ${t}):`, prev: (a) => `(в прошлой сводке: ${a}/5)`, alarms: (h, c) => `• Тревога в городе: ${h} ч, тревог: ${c}.`, noAlarm: "• Тревоги в городе не было.",
+      toward: (n, t) => `• Курсом на Чернигов: ${n} сообщ. (последнее в ${t}).`, noToward: "• Курсом на Чернигов ничего не летело.", impact: (n, x) => `• Попадания/взрывы в городе: ${n}. «${x}»`, noImpact: "• О попаданиях в городе не сообщали.",
+      obl: (n, h) => `• Удары по области: ${n} сообщ.${h ? `, с пострадавшими: ${h}` : ""}.`, nat: (d, m) => `• Ночью по Украине: ${d} дронов, ${m} ракет.`,
+      fcNew: "Новое от мониторов", fcOld: (d) => `Новых признаков подготовки с прошлой сводки нет (последние: ${d}).`, powT: (u) => `💡 График отключений на завтра уже есть: ${u}`, powN: "💡 График на завтра ещё не опубликован (обычно поздно вечером).", powCh: (n) => `💡 Сегодня уже ${n} изменений в графике отключений — см. приложение.` },
     upd: "🔴 Обновление", tzShort: "(Киев)", noNews: "Новых сообщений нет, ситуация без изменений.", stay: "При тревоге — в безопасном месте до отбоя.",
     airShort: { bombers: "бомбардировщики в воздухе", launched: "идёт ракетная атака", ballisticNorth: "баллистика с севера", missilesNorth: "ракеты над Черниговщиной" },
     airEnd: "🟢 Об острой ракетной угрозе больше не сообщают. Покидать безопасное место только после отбоя тревоги.",
@@ -459,7 +467,11 @@ const TG_TEXT = {
       attack: ["Großangriff in den nächsten Tagen: wenig wahrscheinlich.", "Großangriff in den nächsten Tagen: möglich.", "Großangriff in den nächsten Tagen: erhöhte Wahrscheinlichkeit.", "Großangriff in den nächsten Tagen: wahrscheinlich."],
       src: (t, x) => `Beobachter (inoffiziell), ${t}: «${x}»`, alarm: (h, p, n) => `Alarm in der Stadt in den nächsten ${h} Std.: an ${p} % der letzten ${n} Tage zu dieser Zeit.`,
       hit: { low: "Risiko Explosion/Einschlag in der Stadt: gering (≈5 % je 3 Std.).", raised: "Risiko Explosion/Einschlag in der Stadt: erhöht.", high: "Risiko Explosion/Einschlag in der Stadt: hoch." },
-      night: (h, c) => `Letzte 24 Std.: ${String(h).replace(".", ",")} Std. Alarm, Anzahl Alarme: ${c}.`, advice: "Bei Alarm sofort in Flur oder Bad (zwei Wände zur Straße)." },
+      night: (h, c) => `Letzte 24 Std.: ${String(h).replace(".", ",")} Std. Alarm, Anzahl Alarme: ${c}.`, advice: "Bei Alarm sofort in Flur oder Bad (zwei Wände zur Straße).",
+      since: (t) => `Letzte 12 Std. (seit ${t}):`, prev: (a) => `(letzte Meldung: ${a}/5)`, alarms: (h, c) => `• Alarm in der Stadt: ${String(h).replace(".", ",")} Std., Anzahl: ${c}.`, noAlarm: "• Kein Alarm in der Stadt.",
+      toward: (n, t) => `• Kurs auf Tschernihiw: ${n} Meldungen (zuletzt ${t}).`, noToward: "• Nichts flog Kurs auf Tschernihiw.", impact: (n, x) => `• Einschläge/Explosionen in der Stadt: ${n}. «${x}»`, noImpact: "• Keine Einschläge in der Stadt gemeldet.",
+      obl: (n, h) => `• Angriffe in der Oblast: ${n} Meldungen${h ? `, mit Verletzten/Toten: ${h}` : ""}.`, nat: (d, m) => `• Nachts landesweit: ${d} Drohnen, ${m} Raketen.`,
+      fcNew: "Neu von Beobachtern", fcOld: (d) => `Seit der letzten Meldung keine neuen Hinweise auf Vorbereitung (zuletzt: ${d}).`, powT: (u) => `💡 Stromplan für morgen ist da: ${u}`, powN: "💡 Stromplan für morgen noch nicht veröffentlicht (meist spät abends).", powCh: (n) => `💡 Heute schon ${n} Änderungen am Stromplan – siehe App.` },
     upd: "🔴 Lage-Update", tzShort: "(Kyjiw)", noNews: "Keine neuen Meldungen, Lage unverändert.", stay: "Bei Alarm an einem sicheren Platz bleiben, bis die Entwarnung kommt.",
     airShort: { bombers: "Bomber in der Luft", launched: "Raketenangriff läuft", ballisticNorth: "Ballistik aus dem Norden", missilesNorth: "Raketen über der Oblast Tschernihiw" },
     airEnd: "🟢 Keine akute Raketengefahr mehr gemeldet. Den sicheren Platz erst nach der Entwarnung verlassen.",
@@ -1290,18 +1302,42 @@ async function threatAlert(env, th) {
   await tgBroadcast(env, (T) => [T.rise(L, T.lvl[L]), ...th.why.map((w) => T.why[w]).filter(Boolean), T.advice, `${T.app}: ${SITE}#news`].join("\n"));
 }
 // Abend- (20 Uhr) und Morgen-Lage (8 Uhr Kyjiw) per Telegram: Stufe, Ausblick mit Beleg, Alarm-Erfahrung, Risiko
-async function tgBriefing(env, th, hist, kind) {
-  const o = th.outlook || {}, d = last24(hist);
+async function tgBriefing(env, th, hist, kind, st) {
+  const o = th.outlook || {}, now = Date.now(), from = now - 12 * 3600e3;
   const al = alarmChance(hist, kind === "eve" ? 12 : 6);
+  const prev = (await kv(env).get("brief_last", "json").catch(() => null)) || null;
+  // Was ist seit der letzten Meldung passiert? (Stadt, Oblast, landesweit)
+  let alarm = null;
+  if (hist) { const sp = hist.done.concat(hist.open !== null ? [[hist.open, now]] : []); const [h, c] = alarmHours(sp, from, now); alarm = [Math.round(h * 10) / 10, c]; }
+  const C = ((st && st.city) || []).filter((c) => c.t > from);
+  const toward = C.filter((c) => c.k === "toward"), impact = C.filter((c) => c.k === "impact" || c.k === "boom");
+  const w = st && st.ev ? windowCounts(st.ev, from, now) : null;
+  const obl = w ? w.hit + w.hurt + w.killed : 0, oblHurt = w ? w.hurt + w.killed : 0;
+  const night = kind === "morn" && st && st.nights ? st.nights[kyivDay(now)] : null;
+  // Beobachter: nur zitieren, was seit der letzten Meldung neu ist
+  const items = o.attackItems || [], newItems = items.filter((x) => !prev || Date.parse(x.at) > prev.at);
+  const dt = (iso) => kyivDay(Date.parse(iso)).slice(8, 10) + "." + kyivDay(Date.parse(iso)).slice(5, 7) + " " + kyivTime(iso);
+  let pow = null;
+  try { const n = await kv(env).get("news_uk", "json"); pow = n && n.power; } catch (e) {}
   await tgBroadcast(env, (T) => {
-    const B = T.brief, src = o.attackItems && o.attackItems[0];
-    return [B[kind], B.lvl(th.level, T.lvl[th.level]),
-      kind === "morn" && d ? B.night(d.hours, d.count) : "",
-      o.attack !== null && o.attack !== undefined ? B.attack[o.attack] : "",
-      src && o.attack >= 2 ? B.src(kyivTime(src.at), src.k || src.x.slice(0, 220)) : "",
+    const B = T.brief;
+    const lv = B.lvl(th.level, T.lvl[th.level]) + (prev && prev.level !== th.level ? " " + B.prev(prev.level) : "");
+    const fc = o.attack !== null && o.attack !== undefined ? B.attack[o.attack] : "";
+    const fcSrc = o.attack >= 1 ? (newItems.length ? `${B.fcNew}, ${dt(newItems[0].at)}: «${(newItems[0].k || newItems[0].x).slice(0, 220)}»` : items.length ? B.fcOld(dt(items[0].at)) : "") : "";
+    const powL = kind === "eve" ? (pow && pow.tomorrow ? B.powT(pow.tomorrow.url) : B.powN) : (pow && pow.today && pow.today.changes && pow.today.changes.length ? B.powCh(pow.today.changes.length) : "");
+    return [B[kind], lv, "",
+      B.since(kyivTime(new Date(from).toISOString())),
+      alarm ? (alarm[1] ? B.alarms(alarm[0], alarm[1]) : B.noAlarm) : "",
+      toward.length ? B.toward(toward.length, kyivTime(new Date(toward[toward.length - 1].t).toISOString())) : B.noToward,
+      impact.length ? B.impact(impact.length, impact[impact.length - 1].x.slice(0, 160)) : B.noImpact,
+      obl ? B.obl(obl, oblHurt) : "",
+      night && (night[0] || night[1]) ? B.nat(night[0], night[1]) : "", "",
+      fc, fcSrc,
       al ? B.alarm(kind === "eve" ? 12 : 6, al.pct, al.days) : "",
-      o.hitRisk ? B.hit[o.hitRisk.k] : "", B.advice, `${T.app}: ${SITE}`].filter(Boolean).join("\n");
+      o.hitRisk ? B.hit[o.hitRisk.k] : "", powL,
+      th.level >= 3 ? B.advice : "", `${T.app}: ${SITE}`].filter((x, i, a) => x || (x === "" && a[i - 1])).join("\n").replace(/\n{3,}/g, "\n\n");
   });
+  await kv(env).put("brief_last", JSON.stringify({ at: now, level: th.level, attack: o.attack }));
 }
 // Lagestufe 1–5 aus Meldungen, Alarmdauer und landesweiter Lage
 const LEVEL_NAMES = ["", "calm", "normal", "raised", "high", "critical"];
@@ -1642,7 +1678,7 @@ export default {
       for (const [kind, from] of [["eve", "20:00"], ["morn", "08:00"]]) {
         if (th && th.ready && kt >= from && kt < from.slice(0, 3) + "10" && (await kv(env).get("brief_" + kind)) !== kd) {
           await kv(env).put("brief_" + kind, kd);
-          await tgBriefing(env, th, hh, kind);
+          await tgBriefing(env, th, hh, kind, st);
         }
       }
     } catch (e) {}
