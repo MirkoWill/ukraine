@@ -20,9 +20,13 @@ jobs:
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          id=$(curl -fsS -H "Authorization: Bearer $CF_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/storage/kv/namespaces?per_page=100" \
-            | jq -r '.result[] | select(.title=="ukraine-hist") | .id' | head -n1)
+          CF_TOKEN=$(printf %s "$CF_TOKEN" | tr -d '[:space:]'); CF_ACCOUNT=$(printf %s "$CF_ACCOUNT" | tr -d '[:space:]')
+          echo "Länge Token: ${#CF_TOKEN}, Länge Account-ID: ${#CF_ACCOUNT} (erwartet 32)"
+          echo "Token-Prüfung:"; curl -sS -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -c '{success, errors, status: .result.status}' || true
+          r=$(curl -sS -H "Authorization: Bearer $CF_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/storage/kv/namespaces?per_page=100")
+          echo "$r" | jq -c '{success, errors}'
+          id=$(echo "$r" | jq -r '.result[]? | select(.title=="ukraine-hist") | .id' | head -n1)
           if [ -z "$id" ]; then echo "KV-Speicher ukraine-hist nicht gefunden" >&2; exit 1; fi
           sed -i "s/__KV_ID__/$id/" wrangler.toml
       - name: Einspielen
