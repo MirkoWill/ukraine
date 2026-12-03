@@ -590,7 +590,7 @@ async function getPower() {
   let html = await fetchText("https://t.me/s/chernigivoblenergo");
   const min = Math.min(...[...html.matchAll(/data-post="[^"/]+\/(\d+)"/g)].map((x) => +x[1]));
   if (isFinite(min)) html += await fetchText("https://t.me/s/chernigivoblenergo?before=" + min).catch(() => "");
-  const plans = {}, notices = [];
+  const plans = {}, notices = [], changes = {};
   for (const p of html.split('<div class="tgme_widget_message_wrap').slice(1)) {
     const id = (p.match(/data-post="([^"]+)"/) || [])[1], at = (p.match(/<time datetime="([^"]+)"/) || [])[1];
     const img = (p.match(/tgme_widget_message_photo_wrap[^>]*background-image:url\('(https:\/\/cdn\d?\.telesco\.pe\/file\/[^']+)'\)/) || [])[1] || null;
@@ -602,14 +602,19 @@ async function getPower() {
       // Teilpläne nur für andere Bezirke betreffen Tschernihiw nicht
       if (/для\s+(Ніжинськ|Прилуцьк|Корюківськ|Новгород)/i.test(text) && !/Чернігів/i.test(text)) continue;
       const d = planDate(text, Date.parse(at)) || kyivDay(Date.parse(at));
-      if (!plans[d] || plans[d].at < item.at) plans[d] = { date: d, ...item };
+      const lines = (text.match(/🕗[^\n]+/g) || []).map((l) => l.replace(/^🕗\s*/, "").trim()).filter((l) => /\d{1,2}:\d{2}/.test(l));
+      if (lines.length) { // Änderungspost: nur Werbebild, die Info steht im Text
+        (changes[d] = changes[d] || []).push({ at: item.at, url: item.url, lines });
+        if (!plans[d] || (plans[d].change && plans[d].at < item.at)) plans[d] = { date: d, ...item, change: true };
+      } else if (!plans[d] || plans[d].change || plans[d].at < item.at) plans[d] = { date: d, ...item };
     } else if (/знеструмлен|відключен\S* електро|аварійн\S* відключ/i.test(text) && Date.now() - Date.parse(at) < DAY) {
       notices.push(item);
     }
   }
   const today = kyivDay(Date.now()), tomorrow = kyivDay(Date.now() + DAY);
   const notice = notices.sort((a, b) => (a.at < b.at ? 1 : -1))[0] || null;
-  return { today: plans[today] || null, tomorrow: plans[tomorrow] || null, notice };
+  const withCh = (d) => plans[d] ? { ...plans[d], changes: (changes[d] || []).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 6) } : null;
+  return { today: withCh(today), tomorrow: withCh(tomorrow), notice };
 }
 // Ukrainische Medien: nur bekannte, seriöse Quellen (Google News liefert sonst auch Fahrpläne, Sport, Werbung)
 const NEWS_UK_OK = /(^|\.)(suspilne\.media|ukrinform\.ua|che\.cn\.ua|cntime\.cn\.ua|cheline\.com\.ua|gorod\.cn\.ua|fakty\.com\.ua|5\.ua|pravda\.com\.ua|unian\.ua|rbc\.ua|nv\.ua|zn\.ua|hromadske\.ua|lb\.ua|liga\.net|tsn\.ua|24tv\.ua|censor\.net|radiosvoboda\.org|bbc\.com|kyivindependent\.com|interfax\.com\.ua|rubryka\.com|ua\.news)$/;
