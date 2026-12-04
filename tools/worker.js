@@ -1371,7 +1371,7 @@ async function tgBriefing(env, th, hist, kind, st) {
       o.hitRisk ? B.hit[o.hitRisk.k] : "", powL,
       th.level >= 3 ? B.advice : "", `${T.app}: ${SITE}`].filter((x, i, a) => x || (x === "" && a[i - 1])).join("\n").replace(/\n{3,}/g, "\n\n");
   });
-  await kv(env).put("brief_last", JSON.stringify({ at: now, level: th.level, attack: o.attack }));
+  await kv(env).put("brief_last", JSON.stringify({ at: now, level: th.level, attack: o.attack })).catch(() => {});
 }
 // Lagestufe 1–5 aus Meldungen, Alarmdauer und landesweiter Lage
 const LEVEL_NAMES = ["", "calm", "normal", "raised", "high", "critical"];
@@ -1703,18 +1703,26 @@ export default {
       const st = await updateThreat(env);
       const hh = await readHist(env);
       const th = assessThreat(st, last24(hh), areas._nation || null, hh);
-      if (th && th.ready) await threatAlert(env, th, st);
+      // Jeder Schritt einzeln abgesichert: ein Fehler darf die Lage-Meldungen nicht verhindern
+      if (th && th.ready) await threatAlert(env, th, st).catch(() => {});
       await watchdog(env, st, true).catch(() => {});
-      if (th) await airDigest(env, st, th.air);
+      if (th) await airDigest(env, st, th.air).catch(() => {});
       // News vorbereiten: jede Minute eine Sprache, also jede Sprache alle 2 Min. frisch
       ctx.waitUntil(refreshNews(env, new Date().getUTCMinutes() % 2 ? "de" : "uk").catch(() => {}));
       if (th && th.ready && new Date().getUTCMinutes() < 5) await snapshot(env, th, areas._nation || null, areas.chernihiv_city.status === "alert");
       // Abend- und Morgen-Lage (je einmal am Tag)
       const [kd, kt] = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).split(" ");
-      for (const [kind, from] of [["eve", "20:00"], ["morn", "08:00"]]) {
-        if (th && th.ready && kt >= from && kt < from.slice(0, 3) + "10" && (await kv(env).get("brief_" + kind)) !== kd) {
-          await kv(env).put("brief_" + kind, kd);
-          await tgBriefing(env, th, hh, kind, st);
+      // Fenster 2 Std.: fällt eine Minute aus, versucht es die nächste. Erst nach Erfolg als erledigt markieren.
+      for (const [kind, from, to] of [["eve", "20:00", "22:00"], ["morn", "08:00", "10:00"]]) {
+        if (th && th.ready && kt >= from && kt < to && (await kv(env).get("brief_" + kind)) !== kd) {
+          try { await tgBriefing(env, th, hh, kind, st); await kv(env).put("brief_" + kind, kd); }
+          catch (e) { // höchstens 3 Versuche, damit niemand doppelte Nachrichten bekommt
+            const fk = "brief_err_" + kind, f = String((await kv(env).get(fk)) || "");
+            const n = f.startsWith(kd + ":") ? +f.split(":")[1] + 1 : 1;
+            await kv(env).put(fk, kd + ":" + n);
+            if (n >= 3) await kv(env).put("brief_" + kind, kd);
+            if (n === 1 || n >= 3) await adminSend(env, `⚙️ Selbstkontrolle: ${kind === "eve" ? "Abend" : "Morgen"}-Lage ${n >= 3 ? "endgültig nicht" : "noch nicht"} verschickt (${String((e && e.message) || e).slice(0, 200)}).${n >= 3 ? " Bitte Claude Bescheid geben." : " Neuer Versuch in einer Minute."}`).catch(() => {});
+          }
         }
       }
     } catch (e) {}
