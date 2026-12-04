@@ -1,10 +1,12 @@
 # Konfiguration des Cloudflare Workers „ukraine-alarm“ (wird von .github/workflows/deploy-worker.yml genutzt).
 # Muss zu den Einstellungen im Cloudflare-Dashboard passen: KV-Bindung „Ukraine“, Zeitsteuerung jede Minute.
-# Der Telegram-Token (Secret TG_TOKEN) wird nicht hier gespeichert und bleibt beim Einspielen erhalten.
+# Der Telegram-Token TG_TOKEN wird nicht hier gespeichert. Im Dashboard als Typ „Secret“ anlegen; keep_vars schützt ihn zusätzlich.
 name = "ukraine-alarm"
 main = "tools/worker.js"
 compatibility_date = "2024-11-01"
 workers_dev = true
+# Im Dashboard gesetzte Variablen beim Einspielen NICHT löschen
+keep_vars = true
 
 [[kv_namespaces]]
 binding = "Ukraine"
