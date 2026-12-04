@@ -1040,7 +1040,7 @@ function renderNews(){
     if(k==="monitor"&&!(NEWS.tg&&NEWS.tg.monitor))return "";
     return `<div class="card${k==="monitor"?" unofficial":""}"><h3>${t("newsCh")[k]}</h3>${k==="monitor"?`<p class="small"><span class="tag">${t("monTag")}</span> ${t("monNote")}</p>`:""}${L.length?L.map(p=>`<div class="post${LOCAL_RE.test(p.text)?" local":""}"><div class="meta"><span>${newsTime(p.at)}</span></div><div class="txt">${escH(p.text)}</div><div class="links"><a href="${escH(p.url)}" target="_blank" rel="noopener">${t("newsOpen")}</a>${tr?`<a href="https://translate.google.com/?sl=uk&tl=${tr}&op=translate&text=${encodeURIComponent(p.text.slice(0,900))}" target="_blank" rel="noopener">${t("newsTranslate")}</a>`:""}</div></div>`).join(""):`<p class="small muted">${t("newsNone")}</p>`}</div>`}).join("");
   $("newsTg").querySelectorAll(".txt").forEach(e=>e.onclick=()=>e.classList.toggle("open"));
-  const N=NEWS.news||[];
+  const N=(NEWS.news||[]).filter(n=>n.at&&Date.now()-Date.parse(n.at)<36*3600e3); // nur frische Berichte
   renderSummary();
   $("newsList").innerHTML=(lang==="ru"?`<p class="small muted">${t("newsMediaUk")}</p>`:"")+(N.length?N.map(n=>`<a class="newsitem" href="${escH(n.url)}" target="_blank" rel="noopener"><b>${escH(n.title)}</b><span>${escH(n.source)} · ${newsTime(n.at)}</span></a>`).join(""):`<p class="small muted">${t("newsNone")}</p>`);
 }

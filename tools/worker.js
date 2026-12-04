@@ -702,7 +702,7 @@ async function mediaNews(lang) {
     count[kind] = items.length; // zur Kontrolle: wie viele Einträge jede Quelle geliefert hat
     for (const it of items) {
       const n = rssItem(it, kind);
-      if (!n || !n.at || Date.now() - Date.parse(n.at) > 7 * DAY) continue;
+      if (!n || !n.at || Date.now() - Date.parse(n.at) > 36 * 3600e3) continue; // nur frische Berichte (Mirko: 3 Tage alte Nachrichten braucht niemand)
       const ok = lang === "uk"
         ? NEWS_UK_OK.test(n.host) && NEWS_UK_TOPIC.test(n.title)
         : !NEWS_DE_BAD.test(n.host) && NEWS_DE_TOPIC.test(n.title);
