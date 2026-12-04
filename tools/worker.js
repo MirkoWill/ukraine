@@ -1278,7 +1278,7 @@ async function tgBroadcast(env, make, except) {
     await tgCall(env, "sendMessage", { chat_id: c.id, text: make(TG_TEXT[c.lang] || TG_TEXT.uk), disable_web_page_preview: true });
   }
 }
-async function threatAlert(env, th) {
+async function threatAlert(env, th, st) {
   // Akute Luftlage: Meldung bei jeder neuen, höheren Phase (Bomber → Starts → Norden)
   await airAlert(env, th.air);
   // Ausblick „Großangriff wahrscheinlich“: höchstens einmal pro Tag
@@ -1300,6 +1300,40 @@ async function threatAlert(env, th) {
   await kv(env).put("event", JSON.stringify({ kind: "threat", at: new Date().toISOString(), level: L, why: th.why }));
   await pushAll(env);
   await tgBroadcast(env, (T) => [T.rise(L, T.lvl[L]), ...th.why.map((w) => T.why[w]).filter(Boolean), T.advice, `${T.app}: ${SITE}#news`].join("\n"));
+  await adminSend(env, `🔎 Kontrolle für Mirko: Stufe ${L} – ausgelöst durch:\n${evidence(st, th)}\n\nWirkt das falsch? Dann bitte Claude Bescheid geben.`);
+}
+// Belege der letzten 6 Std. im Wortlaut, damit ein Fehlalarm sofort auffällt
+function evidence(st, th) {
+  const now = Date.now(), lines = [];
+  const C = ((st && st.city) || []).filter((c) => c.t > now - 6 * 3600e3 && ["impact", "boom", "toward"].includes(c.k)).slice(-4);
+  for (const c of C) lines.push(`• ${kyivTime(new Date(c.t).toISOString())} ${c.src} (${c.k}): «${c.x.slice(0, 180)}»`);
+  const f = th && th.outlook && th.outlook.attackItems && th.outlook.attackItems[0];
+  if (f && th.outlook.attack >= 2) lines.push(`• Ausblick ${th.outlook.attack}/3, Beobachter ${kyivTime(f.at)}: «${(f.k || f.x).slice(0, 180)}»`);
+  if (th && th.why) lines.push(`• Gründe (intern): ${th.why.join(", ")}`);
+  return lines.join("\n") || "• keine Textbelege gespeichert";
+}
+// Nachrichten nur an Mirko (Chats mit Sprache Deutsch)
+async function adminSend(env, text) {
+  if (!env.TG_TOKEN) return;
+  for (const c of await tgChats(env)) if (c.lang === "de") await tgCall(env, "sendMessage", { chat_id: c.id, text, disable_web_page_preview: true });
+}
+// Selbstkontrolle: meldet Mirko, wenn eine Quelle länger als 30 Min. ausfällt, und wenn sie wieder läuft.
+// Schreibt in KV nur bei einer Änderung (Schreib-Kontingent schonen).
+async function watchdog(env, st, alertsOk) {
+  const now = Date.now(), lim = 30 * 60e3;
+  const w = (await kv(env).get("watch", "json")) || { bad: {}, failSince: null };
+  const failSince = alertsOk ? null : w.failSince || now;
+  const issues = {};
+  if (failSince && now - failSince > lim) issues.alerts = "Alarm-Quelle (siren.pp.ua/ubilling) nicht erreichbar";
+  const ok = (st && st.okAt) || {};
+  if (st && ok.af && now - ok.af > lim) issues.af = "Telegram: Luftwaffe (kpszsu) wird nicht mehr gelesen";
+  if (st && ok.mon && now - ok.mon > lim) issues.mon = "Telegram: єРадар (Beobachter) wird nicht mehr gelesen";
+  if (!st) for (const k of ["af", "mon"]) if (w.bad[k]) issues[k] = w.bad[k]; // ohne Lagebild keine Aussage zu Telegram
+  const neu = Object.keys(issues).filter((k) => !w.bad[k]), back = Object.keys(w.bad).filter((k) => !issues[k]);
+  if (!neu.length && !back.length && failSince === (w.failSince || null)) return; // nichts geändert: kein KV-Schreiben
+  if (neu.length) await adminSend(env, `⚙️ Selbstkontrolle: ${neu.map((k) => issues[k]).join("; ")} (seit über 30 Min.). Die App zeigt dann evtl. veraltete Daten. Bitte Claude Bescheid geben.`);
+  if (back.length) await adminSend(env, `✅ Selbstkontrolle: wieder in Ordnung – ${back.map((k) => w.bad[k]).join("; ")}.`);
+  await kv(env).put("watch", JSON.stringify({ bad: issues, failSince }));
 }
 // Abend- (20 Uhr) und Morgen-Lage (8 Uhr Kyjiw) per Telegram: Stufe, Ausblick mit Beleg, Alarm-Erfahrung, Risiko
 async function tgBriefing(env, th, hist, kind, st) {
@@ -1656,7 +1690,8 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    const [areas] = await getAreas();
+    let areas;
+    try { [areas] = await getAreas(); } catch (e) { if (kv(env)) await watchdog(env, null, false).catch(() => {}); return; }
     const transition = await record(env, areas.chernihiv_city);
     if (!kv(env)) return;
     if (transition) {
@@ -1668,7 +1703,8 @@ export default {
       const st = await updateThreat(env);
       const hh = await readHist(env);
       const th = assessThreat(st, last24(hh), areas._nation || null, hh);
-      if (th && th.ready) await threatAlert(env, th);
+      if (th && th.ready) await threatAlert(env, th, st);
+      await watchdog(env, st, true).catch(() => {});
       if (th) await airDigest(env, st, th.air);
       // News vorbereiten: jede Minute eine Sprache, also jede Sprache alle 2 Min. frisch
       ctx.waitUntil(refreshNews(env, new Date().getUTCMinutes() % 2 ? "de" : "uk").catch(() => {}));
