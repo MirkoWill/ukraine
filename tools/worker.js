@@ -61,13 +61,14 @@ const AREAS = {
   ternopil: [["21"], "21"],
   khmelnytskyi: [["3"], "3"],
   vinnytsia: [["4"], "4"],
+  kamianets: [["3", "135", "1427"], null], // Stadt Kamjanez-Podilskyj: Oblast Chmelnyzkyj, Bezirk, Gemeinde
 };
 const UBILLING_NAMES = {
   chernihiv_city: "Чернігівська область", chernihiv_raion: "Чернігівська область", chernihiv_obl: "Чернігівська область",
   brovary: "Київська область", kyivobl: "Київська область", kyiv: "м. Київ",
   lviv: "Львівська область", rivne: "Рівненська область", zhytomyr: "Житомирська область",
   ternopil: "Тернопільська область", khmelnytskyi: "Хмельницька область",
-  vinnytsia: "Вінницька область",
+  vinnytsia: "Вінницька область", kamianets: "Хмельницька область",
 };
 const HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -541,6 +542,7 @@ async function tgHandle(env, upd) {
     const info = JSON.parse(known), l = tgLang(msg.from && msg.from.language_code);
     if (info.lang !== l) { await kv(env).put("tgchat:" + chat, JSON.stringify({ ...info, lang: l })); await tgChatSave(env, chat, l); }
   } catch (e) {}
+  if (/^\/reisetest\b/i.test(text)) return tripTest(env, chat);
   const all = Object.values(TG_TEXT);
   if (all.some((x) => x.ok === text) || /^\/ok\b/.test(text)) {
     const now = await confirmAlive(env);
@@ -1250,6 +1252,72 @@ async function airAlert(env, air) {
   await tgBroadcast(env, (T) => [T.air[air.phase], src ? `${T.srcName[src.src]}, ${kyivTime(src.at)}: «${src.x}»` : "", `${T.app}: ${SITE}#live`].filter(Boolean).join("\n"));
 }
 
+// ---------- Reise (Rückreise nach Berlin) ----------
+// Zeitraum, in dem Telegram bei Alarm in jedem der drei Orte warnt (sie kann an jedem davon sein).
+// Danach schaltet sich alles von selbst ab. Zeiten in UTC (Kyjiw = UTC+2).
+const TRIP = { from: Date.parse("2026-12-07T03:00:00Z"), to: Date.parse("2026-12-09T10:00:00Z") };
+const TRIP_KEYS = ["chernihiv_city", "kyiv", "kamianets"];
+// Raketen-/Ballistik-Meldungen, die einen der Reiseorte nennen (Tschernihiw deckt die bisherige Warnung ab)
+const TRIP_RE = { kyiv: /Київ|Києв|Киев|столиц/i, kamianets: /Хмельни[цч]|Кам['’ʼ`]?янець|Кам['’ʼ`]?янецьк|Поділл/i };
+const TRIP_TEXT = {
+  uk: {
+    place: { chernihiv_city: "Чернігів", kyiv: "Київ", kamianets: "Кам'янець-Подільський" },
+    on: (p, t) => `🔴 Тривога: ${p} (з ${t})`, off: (p, t) => `🟢 Відбій: ${p} (${t})`,
+    todo: "Якщо ти там:\n• на вокзалі — до укриття за вказівниками «Укриття»; у Києві укриттям є метро (станція «Вокзальна» поруч із вокзалом)\n• у потязі — подалі від вікон, у проході чи на нижній полиці; слухати провідника\n• у помешканні — коридор чи ванна, дві стіни від вулиці",
+    msl: (p) => `🚀 Ракетна загроза: ${p}`, mslTodo: "Якщо ти там — одразу в укриття або подалі від вікон. Ракета може долетіти за кілька хвилин.",
+    test: "ТЕСТ — так виглядатиме повідомлення в дорозі:",
+  },
+  ru: {
+    place: { chernihiv_city: "Чернигов", kyiv: "Киев", kamianets: "Каменец-Подольский" },
+    on: (p, t) => `🔴 Тревога: ${p} (с ${t})`, off: (p, t) => `🟢 Отбой: ${p} (${t})`,
+    todo: "Если ты там:\n• на вокзале — в укрытие по указателям «Укриття»; в Киеве укрытие — метро (станция «Вокзальная» рядом с вокзалом)\n• в поезде — подальше от окон, в проходе или на нижней полке; слушать проводника\n• в квартире — коридор или ванная, две стены от улицы",
+    msl: (p) => `🚀 Ракетная угроза: ${p}`, mslTodo: "Если ты там — сразу в укрытие или подальше от окон. Ракета может долететь за несколько минут.",
+    test: "ТЕСТ — так будет выглядеть сообщение в дороге:",
+  },
+  de: {
+    place: { chernihiv_city: "Tschernihiw", kyiv: "Kiew", kamianets: "Kamjanez-Podilskyj" },
+    on: (p, t) => `🔴 Alarm: ${p} (seit ${t})`, off: (p, t) => `🟢 Entwarnung: ${p} (${t})`,
+    todo: "Falls sie dort ist:\n• am Bahnhof – in den Schutzraum (Schilder „Укриття“); in Kiew ist die Metro Schutzraum (Station „Woksalna“ direkt am Bahnhof)\n• im Zug – weg von den Fenstern, im Gang oder unten liegen; Anweisungen des Zugbegleiters folgen\n• in der Unterkunft – Flur oder Bad, zwei Wände zur Straße",
+    msl: (p) => `🚀 Raketengefahr: ${p}`, mslTodo: "Falls sie dort ist – sofort in den Schutzraum oder weg von Fenstern. Flugzeit nur wenige Minuten.",
+    test: "TEST – so sieht eine Nachricht unterwegs aus:",
+  },
+};
+for (const l of Object.keys(TRIP_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].trip = TRIP_TEXT[l];
+const tripOn = (now = Date.now()) => now >= TRIP.from && now < TRIP.to;
+// jede Minute während der Reise: Alarm/Entwarnung je Ort, Raketen Richtung Kiew/Chmelnyzkyj. KV nur bei Änderung.
+async function tripTick(env, areas, st) {
+  if (!tripOn() || !env.TG_TOKEN) return;
+  const prev = (await kv(env).get("trip_st", "json")) || { s: {}, air: Date.now() - 10 * 60e3, msl: {} };
+  const next = { s: { ...prev.s }, air: prev.air, msl: { ...(prev.msl || {}) } };
+  const msgs = [];
+  for (const k of TRIP_KEYS) {
+    const a = areas[k]; if (!a) continue;
+    const on = a.status === "alert";
+    if (prev.s[k] === undefined) { next.s[k] = on; if (on) msgs.push((T) => [T.on(T.place[k], kyivTime(a.since || new Date().toISOString())), T.todo].join("\n")); continue; }
+    if (on !== prev.s[k]) { next.s[k] = on; msgs.push(on ? (T) => [T.on(T.place[k], kyivTime(a.since || new Date().toISOString())), T.todo].join("\n") : (T) => T.off(T.place[k], kyivTime(new Date().toISOString()))); }
+  }
+  const fresh = ((st && st.air) || []).filter((x) => (x.s || x.t) > prev.air && x.ph && x.ph !== "end" && x.ph !== "bombers");
+  for (const x of fresh) {
+    next.air = Math.max(next.air, x.s || x.t);
+    for (const k of Object.keys(TRIP_RE)) {
+      if (!TRIP_RE[k].test(x.x || "") || Date.now() - (next.msl[k] || 0) < 15 * 60e3) continue; // höchstens alle 15 Min. je Ort
+      next.msl[k] = Date.now();
+      msgs.push((T) => [T.msl(T.place[k]), `«${x.x}»`, T.mslTodo].join("\n"));
+    }
+  }
+  if (JSON.stringify(next) === JSON.stringify(prev)) return;
+  await kv(env).put("trip_st", JSON.stringify(next));
+  for (const m of msgs) await tgBroadcast(env, (T) => m(T.trip || TRIP_TEXT.uk));
+}
+// /reisetest: Beispiel-Nachrichten nur an den fragenden Chat (in allen drei Sprachen)
+async function tripTest(env, chat) {
+  for (const l of ["de", "uk", "ru"]) {
+    const T = TRIP_TEXT[l];
+    await tgCall(env, "sendMessage", { chat_id: chat, disable_web_page_preview: true,
+      text: [T.test, "", T.on(T.place.kyiv, "14:05"), T.todo, "", T.msl(T.place.kamianets), "«Балістика на Хмельниччину!»", T.mslTodo, "", T.off(T.place.kyiv, "14:40")].join("\n") });
+  }
+}
+
 // Warnung bei Stufe 4/5: nur wenn die Stufe steigt, höchstens alle 12 Std. auf derselben Stufe
 // Liste der angemeldeten Chats als ein Eintrag (spart Auflisten und Lesen bei jeder Nachricht)
 async function tgChats(env) {
@@ -1687,7 +1755,7 @@ export default {
     delete areas._nation; delete areas._map;
     try { if (kv(env)) threat = assessThreat(await kv(env).get("threat3", "json"), hist, nation, hRaw); } catch (e) {}
     const updated = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-    return json({ updated, source, areas, nation, map, last24h: hist, alarms24: spans, threat });
+    return json({ updated, source, areas, nation, map, last24h: hist, alarms24: spans, threat, trip: tripOn() });
   },
 
   async scheduled(event, env, ctx) {
@@ -1707,6 +1775,7 @@ export default {
       // Jeder Schritt einzeln abgesichert: ein Fehler darf die Lage-Meldungen nicht verhindern
       if (th && th.ready) await threatAlert(env, th, st).catch(() => {});
       await watchdog(env, st, true).catch(() => {});
+      await tripTick(env, areas, st).catch(() => {});
       if (th) await airDigest(env, st, th.air).catch(() => {});
       // News vorbereiten: jede Minute eine Sprache, also jede Sprache alle 2 Min. frisch
       ctx.waitUntil(refreshNews(env, new Date().getUTCMinutes() % 2 ? "de" : "uk").catch(() => {}));
