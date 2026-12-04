@@ -1337,6 +1337,7 @@ async function watchdog(env, st, alertsOk) {
 }
 // Abend- (20 Uhr) und Morgen-Lage (8 Uhr Kyjiw) per Telegram: Stufe, Ausblick mit Beleg, Alarm-Erfahrung, Risiko
 async function tgBriefing(env, th, hist, kind, st) {
+  if (!env.TG_TOKEN) throw new Error("TG_TOKEN fehlt"); // nicht als erledigt verbuchen
   const o = th.outlook || {}, now = Date.now(), from = now - 12 * 3600e3;
   const al = alarmChance(hist, kind === "eve" ? 12 : 6);
   const prev = (await kv(env).get("brief_last", "json").catch(() => null)) || null;

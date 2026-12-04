@@ -42,3 +42,6 @@ jobs:
         run: |
           sleep 20
           curl -fsS https://ukraine-alarm.plain-paper-0d28.workers.dev/ | jq -e '.areas.chernihiv_city.status' >/dev/null && echo "Worker antwortet"
+          # Telegram-Bot muss nach dem Einspielen noch seinen Schlüssel haben und verbunden sein
+          curl -sS https://ukraine-alarm.plain-paper-0d28.workers.dev/tg/setup | tee /tmp/tg.json
+          jq -e '.ok == true' /tmp/tg.json >/dev/null || { echo "::error::Telegram-Bot hat keinen Schlüssel (TG_TOKEN) oder ist nicht verbunden"; exit 1; }
