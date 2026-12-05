@@ -885,9 +885,11 @@ function takePost(st, kind, p) {
     st.fcx = (st.fcx || []).concat({ t: p.at, c, x: p.text.replace(/\s+/g, " ").slice(0, 1500) }).filter((f) => f.t > Date.now() - 4 * DAY).slice(-12);
   }
   // Dieselbe Nachricht wird oft mehrmals gepostet; mehrere Explosionen kurz hintereinander zählen einmal
-  const key = p.text.replace(/\s+/g, " ").slice(0, 60);
-  if (st.keys.some(([k, t]) => k === key && Math.abs(p.at - t) < 2 * DAY)) return;
-  st.keys.push([key, p.at]);
+  const key = p.text.replace(/\s+/g, " ").slice(0, 60), nkey = "n:" + normText(p.text).slice(0, 80);
+  if (st.keys.some(([k, t]) => (k === key || k === nkey) && Math.abs(p.at - t) < 2 * DAY)) return;
+  // Treffer in der Stadt: dieselbe Meldung (auch leicht verändert, z. B. erneut gepostet) zählt in 12 Std. nur einmal
+  if ((c === "cityHit" || c === "cityHurt") && (st.city || []).some((x) => (x.k === "impact" || x.k === "boom") && p.at - x.t > 60e3 && p.at - x.t < 12 * 3600e3 && sameText(x.x, p.text))) return;
+  st.keys.push([key, p.at], [nkey, p.at]);
   if (c === "boom" && st.ev.some(([t, x]) => x === "boom" && Math.abs(p.at - t) < 15 * 60000)) return;
   st.ev.push([p.at, c]);
 }
@@ -997,6 +999,10 @@ async function updateThreat(env, force) {
     st.city = (st.city || []).map((c) => (c.k === "impact" && AID_RE.test(c.x) ? { ...c, k: "info" } : c));
     st.fixAid = true; changed = true;
   }
+  if (!st.fixRepost) { // Suspilne hat die Meldung zum Nova-Poschta-Terminal um 16:31 UTC erneut gepostet (5.12.)
+    st.ev = st.ev.filter(([t, k]) => !((k === "cityHit" || k === "cityHurt") && Math.abs(t - Date.parse("2026-12-05T16:31:21Z")) < 2 * 60e3));
+    st.fixRepost = true; changed = true;
+  }
   if (!st.fixHurt) { // „keine Informationen über Verletzte“ wurde als Verletzte gezählt (5.12.)
     const wrong = (st.city || []).filter((c) => c.h && NOHURT_RE.test(c.x || "")).map((c) => c.t);
     st.city = (st.city || []).map((c) => (c.h && NOHURT_RE.test(c.x || "") ? { ...c, h: 0 } : c));
@@ -1079,7 +1085,7 @@ function assessCity(st) {
     power: iso(power[power.length - 1]),
     // Zeitleiste: alles außer oblastweiten Strom-Fahrplänen; gleiche Texte (Stadtrat/Versorger/Suspilne) nur einmal
     items: C.filter((c) => c.k !== "power" || CITY_RE.test(c.x) || c === power[power.length - 1])
-      .filter((c, i, A) => !A.slice(i + 1).some((d) => sameText(c.x, d.x)))
+      .filter((c, i, A) => !A.slice(0, i).some((d) => sameText(c.x, d.x))) // erste Meldung behalten (spätere = erneut gepostet)
       .slice(-12).reverse().map(iso),
   };
 }
