@@ -165,6 +165,9 @@ async function fromSiren() {
   // Für welches Gebiet gilt der Alarm in der Stadt? (größtes zuerst)
   out.chernihiv_city.scope = active[OBLAST] ? "oblast" : active[RAION] ? "raion" : active[CITY] ? "city" : null;
   out._nation = nationLevel(alerted.size, states.length);
+  // Status je Oblast (für den aktuellen Ort auf der Reise): alert = ganze Oblast, partial = Teile
+  out._states = {};
+  for (const st of regions.states) { const id = String(st.regionId); out._states[id] = { name: st.regionName, status: active[id] ? "alert" : [...(children[id] || [])].some((c) => active[c]) ? "partial" : "clear" }; }
   // Karte: je Oblast „full“ (ganze Oblast) oder „part“ (Bezirke/Gemeinden), dazu Kiew-Stadt
   // Die Quelle meldet Alarme meist je Bezirk: „full“, wenn (fast) alle Bezirke Alarm haben
   const map = {};
@@ -1273,7 +1276,7 @@ async function airAlert(env, air) {
 // ---------- Reise (Rückreise nach Berlin) ----------
 // Zeitraum, in dem Telegram bei Alarm in jedem der drei Orte warnt (sie kann an jedem davon sein).
 // Danach schaltet sich alles von selbst ab. Zeiten in UTC (Kyjiw = UTC+2).
-const TRIP = { from: Date.parse("2026-12-07T03:00:00Z"), to: Date.parse("2026-12-09T10:00:00Z") };
+const TRIP = { from: Date.parse("2026-12-07T03:00:00Z"), to: Date.parse("2026-12-12T10:00:00Z") }; // endet früher mit „Grenze überquert“ / „In Berlin“
 const TRIP_KEYS = ["chernihiv_city", "kyiv", "kamianets"];
 // Raketen-/Ballistik-Meldungen, die einen der Reiseorte nennen (Tschernihiw deckt die bisherige Warnung ab)
 const TRIP_RE = { kyiv: /Київ|Києв|Киев|столиц/i, kamianets: /Хмельни[цч]|Кам['’ʼ`]?янець|Кам['’ʼ`]?янецьк|Поділл/i };
@@ -1301,18 +1304,75 @@ const TRIP_TEXT = {
   },
 };
 for (const l of Object.keys(TRIP_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].trip = TRIP_TEXT[l];
-const tripOn = (now = Date.now()) => now >= TRIP.from && now < TRIP.to;
+const tripOn = (now = Date.now(), pos = null) => now >= TRIP.from && now < TRIP.to && !(pos && pos.done);
+// ---------- Reise-Etappen und aktueller Ort (aus der App) ----------
+const TRIP_CP = ["dep", "kyivArr", "kyivDep", "kamArr", "kamDep", "border", "home"];
+const TRIP_CP_TEXT = {
+  uk: { dep: "🚉 Виїхала з Чернігова", kyivArr: "🏙 Приїхала до Києва", kyivDep: "🚆 Потяг з Києва до Кам'янця-Подільського", kamArr: "🏨 Приїхала до Кам'янця-Подільського", kamDep: "🚌 Виїхала з Кам'янця-Подільського", border: "🛂 Перетнула кордон", home: "🏠 Приїхала до Берліна", now: "📍 Зараз у місті: {c}", obl: "Попередження про тривогу тепер також для: {o}", pre: "📍 Подорож", end: "Попередження про тривогу для подорожі вимкнено.", test: "(ТЕСТ — до понеділка не враховується)" },
+  ru: { dep: "🚉 Выехала из Чернигова", kyivArr: "🏙 Приехала в Киев", kyivDep: "🚆 Поезд из Киева в Каменец-Подольский", kamArr: "🏨 Приехала в Каменец-Подольский", kamDep: "🚌 Выехала из Каменца-Подольского", border: "🛂 Пересекла границу", home: "🏠 Приехала в Берлин", now: "📍 Сейчас в городе: {c}", obl: "Предупреждения о тревоге теперь также для: {o}", pre: "📍 Поездка", end: "Предупреждения о тревоге для поездки выключены.", test: "(ТЕСТ — до понедельника не учитывается)" },
+  de: { dep: "🚉 Abfahrt in Tschernihiw", kyivArr: "🏙 In Kiew angekommen", kyivDep: "🚆 Zug ab Kiew nach Kamjanez-Podilskyj", kamArr: "🏨 In Kamjanez-Podilskyj angekommen", kamDep: "🚌 Weiterfahrt ab Kamjanez-Podilskyj", border: "🛂 Grenze überquert", home: "🏠 In Berlin angekommen", now: "📍 Jetzt in: {c}", obl: "Alarm-Warnungen gelten jetzt auch für: {o}", pre: "📍 Reise", end: "Reise-Warnungen sind jetzt beendet.", test: "(TEST – zählt erst ab Montag)" },
+};
+for (const l of Object.keys(TRIP_CP_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].tripCp = TRIP_CP_TEXT[l];
+async function nominatim(params) { // OpenStreetMap, Antwort auf Ukrainisch
+  const r = await fetch("https://nominatim.openstreetmap.org/" + params + "&format=json&addressdetails=1&accept-language=uk", { headers: { "user-agent": "travel-safety-helper/1.0" } });
+  if (!r.ok) throw new Error("nominatim " + r.status);
+  return r.json();
+}
+// Oblast (siren.pp.ua) zu einem Namen aus OpenStreetMap („Хмельницька область“, „Київ“)
+async function stateFor(name) {
+  if (!name) return null;
+  const regions = await getJSON("https://siren.pp.ua/api/v3/regions", 86400);
+  const n = name.toLowerCase().replace(/[’ʼ`]/g, "'");
+  if (/^(м\.\s*)?київ$/.test(n)) return { id: "31", name: "м. Київ" };
+  const st = regions.states.find((x) => String(x.regionName || "").toLowerCase().replace(/[’ʼ`]/g, "'") === n);
+  return st ? { id: String(st.regionId), name: st.regionName } : null;
+}
+async function tripReport(env, b) {
+  const now = Date.now(), pos = { at: now };
+  if (b && TRIP_CP.includes(b.cp)) pos.cp = b.cp;
+  if (b && typeof b.city === "string" && b.city.trim()) pos.city = b.city.trim().replace(/[<>]/g, "").slice(0, 60);
+  const lat = b && +b.lat, lon = b && +b.lon;
+  if (isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && b.lat !== undefined) { pos.lat = Math.round(lat * 1000) / 1000; pos.lon = Math.round(lon * 1000) / 1000; }
+  if (!pos.cp && !pos.city && pos.lat === undefined) return null;
+  try { // Ort und Oblast bestimmen
+    let a = null;
+    if (pos.lat !== undefined) { const j = await nominatim(`reverse?lat=${pos.lat}&lon=${pos.lon}&zoom=10`); a = j && j.address; }
+    else if (pos.city) { const j = await nominatim(`search?limit=1&q=${encodeURIComponent(pos.city)}&countrycodes=ua,pl,md,ro,sk,hu,de`); a = j && j[0] && j[0].address; }
+    if (a) {
+      pos.place = a.city || a.town || a.village || a.municipality || a.county || null;
+      pos.country = a.country_code || null;
+      if (a.country_code === "ua") { const st = await stateFor(a.state || a.city); if (st) { pos.stateId = st.id; pos.state = st.name; } }
+    }
+  } catch (e) {}
+  if (pos.cp === "border" || pos.cp === "home" || (pos.country && pos.country !== "ua")) pos.done = true;
+  const prev = (await kv(env).get("trip_pos", "json")) || null;
+  const log = ((prev && prev.log) || []).concat([{ at: now, cp: pos.cp || null, city: pos.city || pos.place || null }]).slice(-20);
+  await kv(env).put("trip_pos", JSON.stringify({ ...pos, log }));
+  const test = now < TRIP.from, time = kyivTime(new Date(now).toISOString());
+  await tgBroadcast(env, (T) => {
+    const X = T.tripCp || TRIP_CP_TEXT.uk;
+    const what = pos.cp ? X[pos.cp] : X.now.replace("{c}", pos.city || pos.place || "?");
+    const where = pos.cp && (pos.city || pos.place) ? ` – ${pos.city || pos.place}` : !pos.cp && pos.place && pos.city && pos.place !== pos.city ? ` (${pos.place})` : "";
+    return [`${X.pre} · ${time}: ${what}${where}`, pos.state && !["25", "31"].includes(pos.stateId) ? X.obl.replace("{o}", pos.state) : "", pos.done ? X.end : "", test ? X.test : "", `${T.app}: ${SITE}`].filter(Boolean).join("\n");
+  });
+  return { ...pos, log };
+}
 // jede Minute während der Reise: Alarm/Entwarnung je Ort, Raketen Richtung Kiew/Chmelnyzkyj. KV nur bei Änderung.
 async function tripTick(env, areas, st) {
-  if (!tripOn() || !env.TG_TOKEN) return;
+  const pos = await kv(env).get("trip_pos", "json");
+  if (!tripOn(Date.now(), pos) || !env.TG_TOKEN) return;
+  // aktueller Ort aus der App: Alarm der ganzen Oblast oder von Teilen davon (außer Tschernihiw/Kiew, die laufen ohnehin)
+  const keys = [...TRIP_KEYS], dynName = pos ? [pos.city || pos.place, pos.state].filter(Boolean).join(", ") : "";
+  const dyn = pos && pos.stateId && !["25", "31"].includes(pos.stateId) && areas._states && areas._states[pos.stateId];
+  if (dyn) { areas = { ...areas, ["st" + pos.stateId]: { status: dyn.status === "clear" ? "clear" : "alert", since: null } }; keys.push("st" + pos.stateId); }
   const prev = (await kv(env).get("trip_st", "json")) || { s: {}, air: Date.now() - 10 * 60e3, msl: {} };
   const next = { s: { ...prev.s }, air: prev.air, msl: { ...(prev.msl || {}) } };
   const msgs = [];
-  for (const k of TRIP_KEYS) {
+  for (const k of keys) {
     const a = areas[k]; if (!a) continue;
     const on = a.status === "alert";
-    if (prev.s[k] === undefined) { next.s[k] = on; if (on) msgs.push((T) => [T.on(T.place[k], kyivTime(a.since || new Date().toISOString())), T.todo].join("\n")); continue; }
-    if (on !== prev.s[k]) { next.s[k] = on; msgs.push(on ? (T) => [T.on(T.place[k], kyivTime(a.since || new Date().toISOString())), T.todo].join("\n") : (T) => T.off(T.place[k], kyivTime(new Date().toISOString()))); }
+    if (prev.s[k] === undefined) { next.s[k] = on; if (on) msgs.push((T) => [T.on(T.place[k] || dynName, kyivTime(a.since || new Date().toISOString())), T.todo].join("\n")); continue; }
+    if (on !== prev.s[k]) { next.s[k] = on; msgs.push(on ? (T) => [T.on(T.place[k] || dynName, kyivTime(a.since || new Date().toISOString())), T.todo].join("\n") : (T) => T.off(T.place[k] || dynName, kyivTime(new Date().toISOString()))); }
   }
   const fresh = ((st && st.air) || []).filter((x) => (x.s || x.t) > prev.air && x.ph && x.ph !== "end" && x.ph !== "bombers");
   for (const x of fresh) {
@@ -1710,6 +1770,17 @@ export default {
       await kv(env).put("alivePin", await subId("pin:" + p));
       return json({ ok: true }, 200, nostore);
     }
+    if (path === "/trip") { // Reise: letzte Etappe/Ort lesen (GET) oder melden (POST), nur mit Geräte-Schlüssel
+      if (!kv(env)) return json({ error: "Kein KV-Speicher verbunden" }, 503);
+      const nostore = { "cache-control": "no-store" };
+      if (!(await tokenOk(env, request))) return json({ error: "Gerät nicht freigeschaltet" }, 401, nostore);
+      if (request.method === "POST") {
+        let b = null; try { b = await request.json(); } catch (e) {}
+        const r = await tripReport(env, b);
+        return r ? json(r, 200, nostore) : json({ error: "Angabe fehlt" }, 400, nostore);
+      }
+      return json((await kv(env).get("trip_pos", "json")) || {}, 200, nostore);
+    }
     if (path === "/alive") {
       if (!kv(env)) return json({ error: "Kein KV-Speicher verbunden" }, 503);
       const nostore = { "cache-control": "no-store" };
@@ -1774,7 +1845,9 @@ export default {
     delete areas._nation; delete areas._map;
     try { if (kv(env)) threat = assessThreat(await kv(env).get("threat3", "json"), hist, nation, hRaw); } catch (e) {}
     const updated = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-    return json({ updated, source, areas, nation, map, last24h: hist, alarms24: spans, threat, trip: tripOn() });
+    const tp = kv(env) ? await kv(env).get("trip_pos", "json").catch(() => null) : null;
+    delete areas._states;
+    return json({ updated, source, areas, nation, map, last24h: hist, alarms24: spans, threat, trip: tripOn(Date.now(), tp) });
   },
 
   async scheduled(event, env, ctx) {

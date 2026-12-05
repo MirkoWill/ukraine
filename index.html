@@ -302,6 +302,7 @@ nav.tabs .inner{display:grid;grid-template-columns:repeat(5,1fr)}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px 12px;text-decoration:none;color:var(--muted);font-weight:600;font-size:.88rem}
 nav.tabs a svg{width:26px;height:26px}
 nav.tabs a[aria-current="page"]{color:var(--olive)}
+.tripbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.tripbtns .btn{justify-content:center;text-align:center;font-size:.95rem;padding:10px 8px}.tripbtns .btn.done{background:var(--olive);color:#fff}.tripcity{display:flex;gap:8px;margin:8px 0}.tripcity .btn{flex:none}
 </style>
 </head>
 <body>
@@ -357,6 +358,14 @@ nav.tabs a[aria-current="page"]{color:var(--olive)}
     <span id="nowSub" class="muted"></span>
     <p class="nowdo" id="nowDo" hidden></p>
     <figure class="quote" id="quote" hidden><blockquote id="quoteText"></blockquote><figcaption id="quoteSrc"></figcaption></figure>
+  </div>
+  <div class="card" id="tripCard" hidden>
+    <h3 id="tripT"></h3>
+    <p class="small" id="tripLast"></p>
+    <div class="tripbtns" id="tripBtns"></div>
+    <div class="tripcity"><input type="text" id="tripCity" maxlength="60" autocomplete="off"><button class="btn" type="button" id="tripCitySend"></button></div>
+    <button class="btn" type="button" id="tripGps"></button>
+    <p class="small muted" id="tripNote"></p>
   </div>
   <div class="card alive" id="aliveCard">
     <div id="aliveBody"></div>
@@ -1419,12 +1428,48 @@ function renderMap(){
   const n=LIVE.nation;$("mapNote").textContent=(n?fmt(t("natRowSub"),{n:n.active,t:n.total})+" · ":"")+fmt(t("mapStand"),{s:localTime(LIVE.updated)});
   $("mapCard").hidden=false;
 }
+// ---------- Reise: Etappen und aktueller Ort melden (geht per Telegram an die Familie) ----------
+const TRIP_END=Date.parse("2026-12-12T10:00:00Z"),TRIP_START=Date.parse("2026-12-07T03:00:00Z");
+const TRIP_UI={
+ de:{t:"Reise nach Berlin",last:"Zuletzt gemeldet: {w} · {d} Uhr",none:"Noch nichts gemeldet.",ph:"Stadt, in der ich gerade bin",send:"Senden",gps:"📍 Meinen Standort senden (GPS)",note:"Jede Meldung geht per Telegram an die Familie. Die Alarm-Warnungen folgen dann dem aktuellen Ort.",test:"Probe: Vor Montag werden Meldungen als TEST verschickt.",ask:"„{x}“ melden?",sent:"✓ Gemeldet",err:"Senden hat nicht geklappt – bitte noch einmal.",gpsErr:"Standort nicht verfügbar. Bitte Ortung erlauben oder die Stadt eintippen.",
+  cp:{dep:"🚉 Abfahrt Tschernihiw",kyivArr:"🏙 In Kiew angekommen",kyivDep:"🚆 Zug nach Kamjanez",kamArr:"🏨 In Kamjanez angekommen",kamDep:"🚌 Weiterfahrt ab Kamjanez",border:"🛂 Grenze überquert",home:"🏠 In Berlin angekommen"},now:"in {c}"},
+ uk:{t:"Дорога до Берліна",last:"Останнє повідомлення: {w} · {d}",none:"Ще нічого не повідомлено.",ph:"Місто, де я зараз",send:"Надіслати",gps:"📍 Надіслати моє місцезнаходження (GPS)",note:"Кожне повідомлення йде родині в Telegram. Попередження про тривогу тоді враховують, де ти зараз.",test:"Проба: до понеділка повідомлення йдуть як ТЕСТ.",ask:"Повідомити «{x}»?",sent:"✓ Надіслано",err:"Не вдалося надіслати — спробуй ще раз.",gpsErr:"Місцезнаходження недоступне. Дозволь геолокацію або введи місто.",
+  cp:{dep:"🚉 Виїхала з Чернігова",kyivArr:"🏙 Я в Києві",kyivDep:"🚆 Потяг до Кам'янця",kamArr:"🏨 Я в Кам'янці",kamDep:"🚌 Виїхала з Кам'янця",border:"🛂 Перетнула кордон",home:"🏠 Я в Берліні"},now:"у місті {c}"},
+ ru:{t:"Дорога в Берлин",last:"Последнее сообщение: {w} · {d}",none:"Пока ничего не сообщено.",ph:"Город, где я сейчас",send:"Отправить",gps:"📍 Отправить моё местоположение (GPS)",note:"Каждое сообщение уходит семье в Telegram. Предупреждения о тревоге тогда учитывают, где ты сейчас.",test:"Проба: до понедельника сообщения отправляются как ТЕСТ.",ask:"Сообщить «{x}»?",sent:"✓ Отправлено",err:"Не удалось отправить — попробуй ещё раз.",gpsErr:"Местоположение недоступно. Разреши геолокацию или введи город.",
+  cp:{dep:"🚉 Выехала из Чернигова",kyivArr:"🏙 Я в Киеве",kyivDep:"🚆 Поезд в Каменец",kamArr:"🏨 Я в Каменце",kamDep:"🚌 Выехала из Каменца",border:"🛂 Пересекла границу",home:"🏠 Я в Берлине"},now:"в городе {c}"},
+};
+let TRIP_POS=null,tripFetched=0;
+async function tripLoad(force){
+  if(!alivePin())return;if(!force&&Date.now()-tripFetched<60e3)return;tripFetched=Date.now();
+  try{const r=await fetch(WORKER+"/trip?t="+Date.now(),{headers:{"x-token":alivePin()}});if(r.ok){TRIP_POS=await r.json();renderTrip()}}catch(e){}
+}
+async function tripSend(body){
+  const U=TRIP_UI[lang]||TRIP_UI.uk;
+  try{const r=await fetch(WORKER+"/trip",{method:"POST",headers:{"x-token":alivePin(),"content-type":"application/json"},body:JSON.stringify(body)});
+    if(!r.ok)throw 0;TRIP_POS=await r.json();renderTrip();$("tripNote").textContent=U.sent;}catch(e){alert(U.err)}
+}
+function renderTrip(){
+  const c=$("tripCard");if(!c)return;const U=TRIP_UI[lang]||TRIP_UI.uk,P=TRIP_POS||{};
+  const show=!!alivePin()&&Date.now()<TRIP_END&&!(P.done&&Date.now()-P.at>12*3600e3);
+  c.hidden=!show;if(!show)return;
+  $("tripT").textContent=U.t;
+  const w=P.cp?U.cp[P.cp]:P.city||P.place?fmt(U.now,{c:P.city||P.place}):"";
+  $("tripLast").textContent=P.at?fmt(U.last,{w:w+(P.cp&&(P.city||P.place)?" – "+(P.city||P.place):""),d:localTime(new Date(P.at).toISOString())}):U.none;
+  const doneCp=new Set(((P.log)||[]).map(x=>x.cp).filter(Boolean));
+  $("tripBtns").innerHTML=Object.entries(U.cp).map(([k,v])=>`<button type="button" class="btn${doneCp.has(k)?" done":""}" data-cp="${k}">${v}</button>`).join("");
+  $("tripBtns").querySelectorAll("button").forEach(b=>b.onclick=()=>{const x=U.cp[b.dataset.cp];if(confirm(fmt(U.ask,{x})))tripSend({cp:b.dataset.cp})});
+  $("tripCity").placeholder=U.ph;$("tripCitySend").textContent=U.send;$("tripGps").textContent=U.gps;
+  $("tripCitySend").onclick=()=>{const v=$("tripCity").value.trim();if(!v)return;tripSend({city:v});$("tripCity").value=""};
+  $("tripGps").onclick=()=>{if(!navigator.geolocation){alert(U.gpsErr);return}
+    navigator.geolocation.getCurrentPosition(p=>tripSend({lat:p.coords.latitude,lon:p.coords.longitude}),()=>alert(U.gpsErr),{enableHighAccuracy:false,timeout:20000,maximumAge:300000})};
+  if(!$("tripNote").textContent||$("tripNote").dataset.l!==lang){$("tripNote").textContent=U.note+(Date.now()<TRIP_START?" "+U.test:"");$("tripNote").dataset.l=lang}
+}
 function renderLive(){
   if(liveErr||!LIVE){
     $("stand").textContent=t("failed");$("nowState").textContent=t("stUnknown");$("nowCard").className="card now";$("nowSub").textContent="";
     $("liveList").innerHTML="";renderQuote(true);renderDay(null);return;
   }
-  renderMap();renderCity();renderRisk();renderCalm();
+  renderMap();renderCity();renderRisk();renderCalm();try{renderTrip();tripLoad()}catch(e){}
   const age=Math.max(0,Math.round((Date.now()-new Date(LIVE.updated))/60000));
   $("stand").textContent=`${t("stand")} ${localTime(LIVE.updated)} · ${fmt(t("ago"),{n:age})}`+(!navigator.onLine?` · ${t("offline")}`:age>20?` · ${t("stale")}`:"");
   const c=LIVE.areas.chernihiv_city,s=stOf(c);
