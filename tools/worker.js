@@ -1514,7 +1514,8 @@ function assessThreat(st, last24h, nation, hist) {
   if (nation && nation.level === "major") { level = Math.max(level, 4); why.push("nationMajor"); }
   if (nation && nation.level === "high") { level = Math.max(level, 3); why.push("nationHigh"); }
   if (last24h && last24h.rel === "higher") { level = Math.max(level, 3); why.push("alarmHigher"); }
-  if ((h6.boom || h6.cityHit) && nation && nation.level !== "normal") level = 5;
+  if (h6.cityHit) level = 5; // bestätigter Treffer in der Stadt: 6 Std. Stufe 5, danach 24 Std. mind. Stufe 4
+  if (h6.boom && nation && nation.level !== "normal") level = 5;
   const n0 = nightOf(0);
   if (n0 && (n0[0] >= 300 || n0[1] >= 20)) why.push("massive");
   // Entwicklung: letzte 3 Tage gegen die 4 Tage davor
