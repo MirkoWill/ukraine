@@ -1057,7 +1057,7 @@ function takeCity(st, src, p) {
   }
   // Einschläge laut Stadtrat zählen auch für die Gefahrenstufe
   if (src === "rada") for (const it of its) if (it.k === "impact" && !st.ev.some(([t, k]) => (k === "cityHit" || k === "cityHurt") && Math.abs(t - p.at) < 30 * 60e3)) st.ev.push([p.at, it.h ? "cityHurt" : "cityHit"]);
-  its.forEach((it, i) => st.city.push({ id: src + p.id + (i ? "_" + i : ""), t: p.at, src, k: it.k, m: it.m || 0, h: it.h || 0, x: it.x.replace(/\s+/g, " ").slice(0, 240) }));
+  its.forEach((it, i) => st.city.push({ id: src + p.id + (i ? "_" + i : ""), t: p.at, src, k: it.k, m: it.m || 0, h: it.h || 0, x: it.x.replace(/\s+/g, " ").slice(0, 500) }));
   if (!its.length) return false;
   st.city = st.city.filter((c) => c.t > Date.now() - DAY).sort((a, b) => a.t - b.t).slice(-80);
   return true;
