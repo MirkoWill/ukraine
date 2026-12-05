@@ -1213,8 +1213,13 @@ function assessAir(st) {
   const since = rel.length ? rel[0].t : now;
   const items = A.filter((a, i) => (AIR_RANK[a.ph] || a.ph === "ballistic") && !A.slice(i + 1).some((b) => b.x === a.x)).slice(-6).reverse()
     .map((a) => ({ at: new Date(a.t).toISOString(), src: a.src, ph: a.ph, x: a.x }));
-  return { phase, rank: AIR_RANK[phase], level: phase === "ballisticNorth" ? 4 : 5, since: new Date(since).toISOString(), items };
+  // Raketenstarts ohne Bezug zu uns (z. B. Ziel Tscherkassy, Odesa): Stufe 4 statt 5.
+  // Stufe 5 nur, wenn eine Meldung der letzten 30 Min. Tschernihiw, den Norden oder Kiew nennt.
+  const near = phase === "launched" && A.some((a) => now - a.t < 30 * 60e3 && a.ph !== "end" && NEAR_RE.test(a.x || ""));
+  const level = phase === "ballisticNorth" ? 4 : phase === "launched" && !near ? 4 : 5;
+  return { phase, rank: AIR_RANK[phase], level, near, since: new Date(since).toISOString(), items };
 }
+const NEAR_RE = /Чернігів|Чернігов|Ніжин|Бровар|Остер|Київ|Києв|Брянськ|Курськ|півн/i;
 // Stufe 5: alle 2 Min. Lage-Update mit neuen Meldungen, ohne Neues alle 10 Min. „unverändert“
 // Ohne eigenen Speicher (Schreiblimit): Takt aus der Uhrzeit. In jeder geraden Minute gehen die Meldungen raus,
 // die in den 2 Minuten davor erkannt wurden; ohne Neues alle 10 Minuten „unverändert“.
