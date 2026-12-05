@@ -1290,22 +1290,22 @@ const TRIP_TEXT = {
   uk: {
     place: { chernihiv_city: "Чернігів", kyiv: "Київ", kamianets: "Кам'янець-Подільський" },
     on: (p, t) => `🔴 Тривога: ${p} (з ${t})`, off: (p, t) => `🟢 Відбій: ${p} (${t})`,
-    todo: "Якщо ти там:\n• на вокзалі — до укриття за вказівниками «Укриття»; у Києві укриттям є метро (станція «Вокзальна» поруч із вокзалом)\n• у потязі — подалі від вікон, у проході чи на нижній полиці; слухати провідника\n• у помешканні — коридор чи ванна, дві стіни від вулиці",
-    msl: (p) => `🚀 Ракетна загроза: ${p}`, mslTodo: "Якщо ти там — одразу в укриття або подалі від вікон. Ракета може долетіти за кілька хвилин.",
+    todo: "Якщо ти там:\n• на автовокзалі — до найближчого укриття (вказівник «Укриття»); у Києві укриттям є найближча станція метро\n• в автобусі чи авто — якщо поруч вибухи або ракетна загроза: зупинитися (не біля мостів, АЗС, великих будівель), вийти й сховатися або лягти в канаву; інакше слухати водія\n• у помешканні — коридор чи ванна, дві стіни від вулиці",
+    msl: (p) => `🚀 Ракетна загроза: ${p}`, mslTodo: "Якщо ти там — одразу в укриття або подалі від вікон; в авто чи автобусі — зупинитися, вийти, лягти. Ракета може долетіти за кілька хвилин.",
     test: "ТЕСТ — так виглядатиме повідомлення в дорозі:",
   },
   ru: {
     place: { chernihiv_city: "Чернигов", kyiv: "Киев", kamianets: "Каменец-Подольский" },
     on: (p, t) => `🔴 Тревога: ${p} (с ${t})`, off: (p, t) => `🟢 Отбой: ${p} (${t})`,
-    todo: "Если ты там:\n• на вокзале — в укрытие по указателям «Укриття»; в Киеве укрытие — метро (станция «Вокзальная» рядом с вокзалом)\n• в поезде — подальше от окон, в проходе или на нижней полке; слушать проводника\n• в квартире — коридор или ванная, две стены от улицы",
-    msl: (p) => `🚀 Ракетная угроза: ${p}`, mslTodo: "Если ты там — сразу в укрытие или подальше от окон. Ракета может долететь за несколько минут.",
+    todo: "Если ты там:\n• на автовокзале — в ближайшее укрытие (указатель «Укриття»); в Киеве укрытие — ближайшая станция метро\n• в автобусе или машине — если рядом взрывы или ракетная угроза: остановиться (не у мостов, АЗС, больших зданий), выйти и укрыться или лечь в канаву; иначе слушать водителя\n• в квартире — коридор или ванная, две стены от улицы",
+    msl: (p) => `🚀 Ракетная угроза: ${p}`, mslTodo: "Если ты там — сразу в укрытие или подальше от окон; в машине или автобусе — остановиться, выйти, лечь. Ракета может долететь за несколько минут.",
     test: "ТЕСТ — так будет выглядеть сообщение в дороге:",
   },
   de: {
     place: { chernihiv_city: "Tschernihiw", kyiv: "Kiew", kamianets: "Kamjanez-Podilskyj" },
     on: (p, t) => `🔴 Alarm: ${p} (seit ${t})`, off: (p, t) => `🟢 Entwarnung: ${p} (${t})`,
-    todo: "Falls sie dort ist:\n• am Bahnhof – in den Schutzraum (Schilder „Укриття“); in Kiew ist die Metro Schutzraum (Station „Woksalna“ direkt am Bahnhof)\n• im Zug – weg von den Fenstern, im Gang oder unten liegen; Anweisungen des Zugbegleiters folgen\n• in der Unterkunft – Flur oder Bad, zwei Wände zur Straße",
-    msl: (p) => `🚀 Raketengefahr: ${p}`, mslTodo: "Falls sie dort ist – sofort in den Schutzraum oder weg von Fenstern. Flugzeit nur wenige Minuten.",
+    todo: "Falls sie dort ist:\n• am Busbahnhof – in den nächsten Schutzraum (Schild „Укриття“); in Kiew ist die nächste Metro-Station Schutzraum\n• im Bus oder Auto – bei Explosionen oder Raketengefahr in der Nähe: anhalten (nicht an Brücken, Tankstellen, großen Gebäuden), aussteigen, Schutz suchen oder flach in einen Graben legen; sonst Anweisungen des Fahrers folgen\n• in der Unterkunft – Flur oder Bad, zwei Wände zur Straße",
+    msl: (p) => `🚀 Raketengefahr: ${p}`, mslTodo: "Falls sie dort ist – sofort in den Schutzraum oder weg von Fenstern; im Auto oder Bus: anhalten, aussteigen, flach hinlegen. Flugzeit nur wenige Minuten.",
     test: "TEST – so sieht eine Nachricht unterwegs aus:",
   },
 };
@@ -1314,9 +1314,9 @@ const tripOn = (now = Date.now(), pos = null) => now >= TRIP.from && now < TRIP.
 // ---------- Reise-Etappen und aktueller Ort (aus der App) ----------
 const TRIP_CP = ["dep", "kyivArr", "kyivDep", "kamArr", "kamDep", "border", "home"];
 const TRIP_CP_TEXT = {
-  uk: { dep: "🚉 Виїхала з Чернігова", kyivArr: "🏙 Приїхала до Києва", kyivDep: "🚆 Потяг з Києва до Кам'янця-Подільського", kamArr: "🏨 Приїхала до Кам'янця-Подільського", kamDep: "🚌 Виїхала з Кам'янця-Подільського", border: "🛂 Перетнула кордон", home: "🏠 Приїхала до Берліна", now: "📍 Зараз у місті: {c}", obl: "Попередження про тривогу тепер також для: {o}", pre: "📍 Подорож", end: "Попередження про тривогу для подорожі вимкнено.", test: "(ТЕСТ — до понеділка не враховується)" },
-  ru: { dep: "🚉 Выехала из Чернигова", kyivArr: "🏙 Приехала в Киев", kyivDep: "🚆 Поезд из Киева в Каменец-Подольский", kamArr: "🏨 Приехала в Каменец-Подольский", kamDep: "🚌 Выехала из Каменца-Подольского", border: "🛂 Пересекла границу", home: "🏠 Приехала в Берлин", now: "📍 Сейчас в городе: {c}", obl: "Предупреждения о тревоге теперь также для: {o}", pre: "📍 Поездка", end: "Предупреждения о тревоге для поездки выключены.", test: "(ТЕСТ — до понедельника не учитывается)" },
-  de: { dep: "🚉 Abfahrt in Tschernihiw", kyivArr: "🏙 In Kiew angekommen", kyivDep: "🚆 Zug ab Kiew nach Kamjanez-Podilskyj", kamArr: "🏨 In Kamjanez-Podilskyj angekommen", kamDep: "🚌 Weiterfahrt ab Kamjanez-Podilskyj", border: "🛂 Grenze überquert", home: "🏠 In Berlin angekommen", now: "📍 Jetzt in: {c}", obl: "Alarm-Warnungen gelten jetzt auch für: {o}", pre: "📍 Reise", end: "Reise-Warnungen sind jetzt beendet.", test: "(TEST – zählt erst ab Montag)" },
+  uk: { dep: "🧳 Виїхала з Чернігова", kyivArr: "🏙 Приїхала до Києва", kyivDep: "🚌 Автобус з Києва до Кам'янця-Подільського", kamArr: "🏨 Приїхала до Кам'янця-Подільського", kamDep: "🚗 Виїхала з Кам'янця-Подільського", border: "🛂 Перетнула кордон", home: "🏠 Приїхала до Берліна", now: "📍 Зараз у місті: {c}", obl: "Попередження про тривогу тепер також для: {o}", pre: "📍 Подорож", end: "Попередження про тривогу для подорожі вимкнено.", test: "(ТЕСТ — до понеділка не враховується)" },
+  ru: { dep: "🧳 Выехала из Чернигова", kyivArr: "🏙 Приехала в Киев", kyivDep: "🚌 Автобус из Киева в Каменец-Подольский", kamArr: "🏨 Приехала в Каменец-Подольский", kamDep: "🚗 Выехала из Каменца-Подольского", border: "🛂 Пересекла границу", home: "🏠 Приехала в Берлин", now: "📍 Сейчас в городе: {c}", obl: "Предупреждения о тревоге теперь также для: {o}", pre: "📍 Поездка", end: "Предупреждения о тревоге для поездки выключены.", test: "(ТЕСТ — до понедельника не учитывается)" },
+  de: { dep: "🧳 Abfahrt in Tschernihiw", kyivArr: "🏙 In Kiew angekommen", kyivDep: "🚌 Bus ab Kiew nach Kamjanez-Podilskyj", kamArr: "🏨 In Kamjanez-Podilskyj angekommen", kamDep: "🚗 Weiterfahrt ab Kamjanez-Podilskyj", border: "🛂 Grenze überquert", home: "🏠 In Berlin angekommen", now: "📍 Jetzt in: {c}", obl: "Alarm-Warnungen gelten jetzt auch für: {o}", pre: "📍 Reise", end: "Reise-Warnungen sind jetzt beendet.", test: "(TEST – zählt erst ab Montag)" },
 };
 for (const l of Object.keys(TRIP_CP_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].tripCp = TRIP_CP_TEXT[l];
 async function nominatim(params) { // OpenStreetMap, Antwort auf Ukrainisch
