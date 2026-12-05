@@ -359,14 +359,7 @@ nav.tabs a[aria-current="page"]{color:var(--olive)}
     <p class="nowdo" id="nowDo" hidden></p>
     <figure class="quote" id="quote" hidden><blockquote id="quoteText"></blockquote><figcaption id="quoteSrc"></figcaption></figure>
   </div>
-  <div class="card" id="tripCard" hidden>
-    <h3 id="tripT"></h3>
-    <p class="small" id="tripLast"></p>
-    <div class="tripbtns" id="tripBtns"></div>
-    <div class="tripcity"><input type="text" id="tripCity" maxlength="60" autocomplete="off"><button class="btn" type="button" id="tripCitySend"></button></div>
-    <button class="btn" type="button" id="tripGps"></button>
-    <p class="small muted" id="tripNote"></p>
-  </div>
+  <div id="tripLinkBox" hidden style="margin:0 0 12px"><a class="btn solid" href="#route" id="tripLink"></a></div>
   <div class="card alive" id="aliveCard">
     <div id="aliveBody"></div>
   </div>
@@ -489,6 +482,14 @@ nav.tabs a[aria-current="page"]{color:var(--olive)}
 
 <!-- ROUTE -->
 <div class="view" id="v-route" hidden>
+  <div class="card" id="tripCard" hidden>
+    <h3 id="tripT"></h3>
+    <p class="small" id="tripLast"></p>
+    <div class="tripbtns" id="tripBtns"></div>
+    <div class="tripcity"><input type="text" id="tripCity" maxlength="60" autocomplete="off"><button class="btn" type="button" id="tripCitySend"></button></div>
+    <button class="btn" type="button" id="tripGps"></button>
+    <p class="small muted" id="tripNote"></p>
+  </div>
   <div class="card">
     <h3 data-i="planT">Rückreise planen ab Tschernihiw</h3>
     <div class="select-row">
@@ -782,20 +783,14 @@ const LIVE_ORDER=["chernihiv_raion","chernihiv_obl","brovary","kyiv"]; // Reise:
 const STAT_AREAS=["chernihiv","kyiv","brovary"];
 const LEGS={
  // Rückreise Tschernihiw → Lwiw (Hinreise war dieselbe Strecke in umgekehrter Richtung)
- car:[["chernihiv",1.25],["brovary",.75],["kyiv",.75],["kyivobl",1],["zhytomyr",2.5],["rivne",2],["lviv",1.5]],
- train:[["chernihiv",1.25],["brovary",.75],["kyiv",1.5,"change"],["kyivobl",1.25],["vinnytsia",1.5],["khmelnytskyi",1.5],["ternopil",1.5],["lviv",1]]
+ // Rückreise Dezember 2026: Bus Tschernihiw → Kiew (umsteigen) → Bus über Schytomyr/Chmelnyzkyj nach Kamjanez-Podilskyj
+ bus:[["chernihiv",1.25],["brovary",.75],["kyiv",2,"change"],["kyivobl",1],["zhytomyr",2.5],["khmelnytskyi",3]]
 };
 // road km from OSRM (OpenStreetMap): [de, uk, country, segment km, road, minutes, isBorder]
-const KM=[
- ["Berlin-Wartenberg","Берлін-Вартенберг","de",0,"",0],
- ["Grenze Forst / Olszyna","Кордон Форст / Ольшина","de",190,"A10 · A13 · A15",120,1],
- ["Wrocław","Вроцлав","pl",182,"A18 · A4",117],
- ["Katowice","Катовіце","pl",187,"A4",110],
- ["Kraków","Краків","pl",90,"A4",62],
- ["Grenze Korczowa / Krakiwez","Кордон Корчова / Краковець","pl",248,"A4 (Rzeszów)",139,1],
- ["Lwiw","Львів","ua",80,"M10",88],
- ["Riwne","Рівне","ua",211,"M06",210],
- ["Schytomyr","Житомир","ua",189,"M06",156],
+const KM=[ // Reihenfolge Ziel → Start (wird für die Rückreise umgedreht); Abschnitt gehört zum Ort an seinem Ende
+ ["Kamjanez-Podilskyj","Кам'янець-Подільський","ua",0,"",0],
+ ["Chmelnyzkyj","Хмельницький","ua",100,"",100],
+ ["Schytomyr (über Berdytschiw)","Житомир (через Бердичів)","ua",190,"",180],
  ["Kyjiw","Київ","ua",141,"M06",120],
  ["Browary","Бровари","ua",26,"M01",36],
  ["Tschernihiw","Чернігів","ua",119,"M01",114]
@@ -1059,7 +1054,7 @@ const LIVE_URLS=["https://ukraine-alarm.plain-paper-0d28.workers.dev/","https://
 
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let lang=["uk","ru","de"].includes(store.get("lang"))?store.get("lang"):"uk";
-let view="live",area="chernihiv",period="d90",mode="car",dep=8,STATS=null,LIVE=null,liveErr=false;
+let view="live",area="chernihiv",period="d90",mode="bus",dep=11,STATS=null,LIVE=null,liveErr=false;
 const $=id=>document.getElementById(id);
 const t=k=>T[lang][k];
 const fmt=(s,o)=>s.replace(/\{(\w+)\}/g,(_,k)=>o[k]);
@@ -1451,7 +1446,9 @@ async function tripSend(body){
 function renderTrip(){
   const c=$("tripCard");if(!c)return;const U=TRIP_UI[lang]||TRIP_UI.uk,P=TRIP_POS||{};
   const show=!!alivePin()&&Date.now()<TRIP_END&&!(P.done&&Date.now()-P.at>12*3600e3);
-  c.hidden=!show;if(!show)return;
+  c.hidden=!show;if($("tripLinkBox")){$("tripLinkBox").hidden=!show;$("tripLink").textContent=(ROUTE_TX[lang]||ROUTE_TX.uk).link}
+  const pt=document.querySelector('#v-route [data-i="planT"]');if(pt)pt.textContent=(ROUTE_TX[lang]||ROUTE_TX.uk).plan;
+  if(!show)return;
   $("tripT").textContent=U.t;
   const w=P.cp?U.cp[P.cp]:P.city||P.place?fmt(U.now,{c:P.city||P.place}):"";
   $("tripLast").textContent=P.at?fmt(U.last,{w:w+(P.cp&&(P.city||P.place)?" – "+(P.city||P.place):""),d:localTime(new Date(P.at).toISOString())}):U.none;
@@ -1464,6 +1461,30 @@ function renderTrip(){
     navigator.geolocation.getCurrentPosition(p=>tripSend({lat:p.coords.latitude,lon:p.coords.longitude}),()=>alert(U.gpsErr),{enableHighAccuracy:false,timeout:20000,maximumAge:300000})};
   if(!$("tripNote").textContent||$("tripNote").dataset.l!==lang){$("tripNote").textContent=U.note+(Date.now()<TRIP_START?" "+U.test:"");$("tripNote").dataset.l=lang}
 }
+// ---------- Rückreise Dezember 2026 (Bus/Auto): Texte ----------
+const ROUTE_TX={
+ de:{bus:"Bus / Auto",sum:"Alarm im Schnitt über die Fahrt: {p} % (wie oft zu dieser Uhrzeit Alarm war). Ankunft in Kamjanez-Podilskyj etwa {a} Uhr, ohne Wartezeiten.",plan:"Rückreise: Tschernihiw → Kiew → Kamjanez-Podilskyj",km:"bis Kamjanez-Podilskyj · reine Fahrzeit etwa {h} Std. · Weiterfahrt nach Berlin noch offen",link:"📍 Reise: Etappe melden",
+  steps:[["Vor der Abfahrt","Handy und Powerbank voll laden, Ausweis, Wasser, etwas zu essen, warme Kleidung. In der App unter „Reise nach Berlin“ auf „Abfahrt Tschernihiw“ tippen."],
+   ["Bus nach Kiew (ca. 2½ Std., M01)","Bei Alarm fährt der Bus meist weiter. Bei Explosionen oder Raketenwarnung in der Nähe: Anweisungen des Fahrers folgen; hält er an, aussteigen und Abstand zu Brücken, Tankstellen und großen Gebäuden halten."],
+   ["Umsteigen in Kiew","In Kiew gibt es oft Alarm. Am Busbahnhof bei Alarm in den nächsten Schutzraum (Schild „Укриття“) oder die nächste Metro-Station. Auf „In Kiew angekommen“ tippen, beim Einsteigen auf „Bus nach Kamjanez“."],
+   ["Bus nach Kamjanez-Podilskyj (ca. 7–8 Std.)","Über Schytomyr und Chmelnyzkyj. Unterwegs bei längeren Halten den Ort ins Feld „Stadt, in der ich gerade bin“ schreiben oder den GPS-Knopf nutzen – dann folgen die Warnungen ihr."],
+   ["Übernachtung in Kamjanez-Podilskyj","Auf „In Kamjanez angekommen“ tippen. In der Unterkunft gleich den sicheren Platz suchen: Flur oder Bad, zwei Wände zur Straße. Ausgangssperre in der Nacht beachten."],
+   ["Weiterfahrt und Grenze","Auf „Weiterfahrt ab Kamjanez“ tippen. Bei jedem Übernachtungsort die Stadt eintragen. Nach der Grenze auf „Grenze überquert“ tippen – dann enden die Reise-Warnungen."]]},
+ uk:{bus:"Автобус / авто",sum:"Тривога в середньому за поїздку: {p} % (як часто в цей час була тривога). Прибуття до Кам'янця-Подільського близько {a}, без очікування.",plan:"Повернення: Чернігів → Київ → Кам'янець-Подільський",km:"до Кам'янця-Подільського · чистий час у дорозі приблизно {h} год · далі до Берліна — ще невідомо",link:"📍 Дорога: повідомити етап",
+  steps:[["Перед виїздом","Зарядити телефон і павербанк, паспорт, вода, їжа, тепла одежа. У додатку в розділі «Дорога до Берліна» натиснути «Виїхала з Чернігова»."],
+   ["Автобус до Києва (≈ 2½ год, М01)","Під час тривоги автобус зазвичай їде далі. Якщо поруч вибухи чи ракетна загроза — слухати водія; якщо зупиниться — вийти й триматися подалі від мостів, АЗС і великих будівель."],
+   ["Пересадка в Києві","У Києві часто тривоги. На автовокзалі під час тривоги — до найближчого укриття (вказівник «Укриття») або на найближчу станцію метро. Натиснути «Я в Києві», при посадці — «Автобус до Кам'янця»."],
+   ["Автобус до Кам'янця-Подільського (≈ 7–8 год)","Через Житомир і Хмельницький. На довгих зупинках вписати місто в поле «Місто, де я зараз» або натиснути GPS — тоді попередження йтимуть за тобою."],
+   ["Ночівля в Кам'янці-Подільському","Натиснути «Я в Кам'янці». У помешканні одразу знайти безпечне місце: коридор чи ванна, дві стіни від вулиці. Пам'ятати про комендантську годину."],
+   ["Далі й кордон","Натиснути «Виїхала з Кам'янця». У кожному місці ночівлі вписати місто. Після кордону натиснути «Перетнула кордон» — тоді попередження для дороги вимкнуться."]]},
+ ru:{bus:"Автобус / авто",sum:"Тревога в среднем за поездку: {p} % (как часто в это время была тревога). Прибытие в Каменец-Подольский около {a}, без ожидания.",plan:"Возвращение: Чернигов → Киев → Каменец-Подольский",km:"до Каменца-Подольского · чистое время в пути примерно {h} ч · дальше до Берлина — пока неизвестно",link:"📍 Дорога: сообщить этап",
+  steps:[["Перед выездом","Зарядить телефон и павербанк, паспорт, вода, еда, тёплая одежда. В приложении в разделе «Дорога в Берлин» нажать «Выехала из Чернигова»."],
+   ["Автобус в Киев (≈ 2½ ч, М01)","Во время тревоги автобус обычно едет дальше. Если рядом взрывы или ракетная угроза — слушать водителя; если остановится — выйти и держаться подальше от мостов, АЗС и больших зданий."],
+   ["Пересадка в Киеве","В Киеве часто тревоги. На автовокзале во время тревоги — в ближайшее укрытие (указатель «Укриття») или на ближайшую станцию метро. Нажать «Я в Киеве», при посадке — «Автобус в Каменец»."],
+   ["Автобус в Каменец-Подольский (≈ 7–8 ч)","Через Житомир и Хмельницкий. На долгих остановках вписать город в поле «Город, где я сейчас» или нажать GPS — тогда предупреждения будут идти за тобой."],
+   ["Ночёвка в Каменце-Подольском","Нажать «Я в Каменце». В квартире сразу найти безопасное место: коридор или ванная, две стены от улицы. Помнить о комендантском часе."],
+   ["Дальше и граница","Нажать «Выехала из Каменца». В каждом месте ночёвки вписать город. После границы нажать «Пересекла границу» — тогда предупреждения для дороги выключатся."]]},
+};
 function renderLive(){
   if(liveErr||!LIVE){
     $("stand").textContent=t("failed");$("nowState").textContent=t("stUnknown");$("nowCard").className="card now";$("nowSub").textContent="";
@@ -1600,21 +1621,22 @@ function plan(m,d){
 }
 function renderPlan(){
   if(!STATS)return;
-  $("modeSeg").innerHTML=[["car",t("car")],["train",t("train")]].map(([k,l])=>`<button type="button" data-m="${k}" aria-pressed="${k===mode}">${l}</button>`).join("");
+  $("modeSeg").innerHTML=`<button type="button" data-m="bus" aria-pressed="true">${(ROUTE_TX[lang]||ROUTE_TX.uk).bus}</button>`;
   $("dep").innerHTML=Array.from({length:24},(_,h)=>`<option value="${h}"${h===dep?" selected":""}>${H(h)}</option>`).join("");
   const p=plan(mode,dep);
   $("legs").innerHTML=p.rows.map(r=>`<div class="leg"><span class="t">${hh(r.start)}</span><span><b>${t("areas")[r.a]}</b>${r.ch?` <span class="muted small">· ${t("change")}</span>`:""}${mode==="car"&&r.c?`<span class="flag">${t("curfewHit")}</span>`:""}</span><span class="pct ${cls(r.r)}">${num(r.r.toFixed(0))} %</span></div>`).join("");
-  $("planSum").innerHTML=fmt(t("sumAvg"),{p:num(p.avg.toFixed(1)),a:hh(p.arr)})+(p.curf?`<br><b style="color:var(--bad)">${t("curfewWarn")}</b>`:"");
+  $("planSum").innerHTML=fmt((ROUTE_TX[lang]||ROUTE_TX.uk).sum,{p:num(p.avg.toFixed(1)),a:hh(p.arr)})+(p.curf?`<br><b style="color:var(--bad)">${t("curfewWarn")}</b>`:"");
   let best=null;for(let h=0;h<24;h++){const q=plan(mode,h);if(q.curf)continue;
     if(mode==="car"&&q.arr>21)continue; // Auto: bis 21 Uhr in Lwiw, damit die 80 km zur Grenze vor der Ausgangssperre liegen
-    const arrH=((q.arr%24)+24)%24;const late=mode==="train"&&(arrH<5||arrH>=22)?5:0; // avoid arriving at night
+    const arrH=((q.arr%24)+24)%24;const late=mode!=="car"&&(arrH<5||arrH>=22)?5:0; // nicht nachts ankommen
     const score=q.avg+late;if(!best||score<best.s)best={h,s:score,avg:q.avg}}
   $("bestBtn").textContent=fmt(t("best"),{h:H(best.h),p:num(best.avg.toFixed(1))});
   $("bestBtn").onclick=()=>{dep=best.h;renderPlan()};
-  $("steps").innerHTML=t("steps").map(([h,x],i)=>`<div class="step"><span class="n">${i+1}</span><div><h3>${h}</h3><p>${x}</p>${i===3?`<p class="small" style="margin-top:6px">${t("borderLinks")} <a href="https://granica.gov.pl/" target="_blank" rel="noopener">granica.gov.pl</a> · <a href="https://dpsu.gov.ua/" target="_blank" rel="noopener">dpsu.gov.ua</a></p>`:""}</div></div>`).join("");
+  const STP=(ROUTE_TX[lang]||ROUTE_TX.uk).steps;
+  $("steps").innerHTML=STP.map(([h,x],i)=>`<div class="step"><span class="n">${i+1}</span><div><h3>${h}</h3><p>${x}</p>${i===STP.length-1?`<p class="small" style="margin-top:6px">${t("borderLinks")} <a href="https://granica.gov.pl/" target="_blank" rel="noopener">granica.gov.pl</a> · <a href="https://dpsu.gov.ua/" target="_blank" rel="noopener">dpsu.gov.ua</a></p>`:""}</div></div>`).join("");
 }
 // Rückreise: Haltepunkte umdrehen, jeder Abschnitt gehört zum Haltepunkt an seinem Ende
-const KM_RU=["Берлин-Вартенберг", "Граница Форст / Ольшина", "Вроцлав", "Катовице", "Краков", "Граница Корчова / Краковец", "Львов", "Ровно", "Житомир", "Киев", "Бровары", "Чернигов"];
+const KM_RU=["Каменец-Подольский","Хмельницкий","Житомир (через Бердичев)","Киев","Бровары","Чернигов"];
 const KM_RET=KM.slice().reverse().map((r,k,arr)=>k===0?[r[0],r[1],r[2],0,"",0,r[6]]:[r[0],r[1],r[2],KM[KM.length-k][3],KM[KM.length-k][4].split(" · ").reverse().join(" · "),KM[KM.length-k][5],r[6]]);
 function renderKm(){
   let cum=0,mins=0,toBorder=0;
@@ -1623,8 +1645,8 @@ function renderKm(){
     const sub=i?`+${km} km · ${road} · ${dur}`:"";
     return `<div class="row${b?" border":""}"><span class="km">${cum.toLocaleString("de-DE")} km</span><div class="grow"><div class="name">${lang==="uk"?uk:lang==="ru"?KM_RU[KM.findIndex(r=>r[0]===de)]:de}</div><div class="sub">${b?t("border")+" · ":""}${sub}</div></div><span class="cc ${cc}" title="${cc==="ua"?t("zoneUA"):""}">${cc.toUpperCase()}</span></div>`});
   $("kmList").innerHTML=rows.join("");
-  $("kmTotal").textContent=cum.toLocaleString("de-DE")+" km";
-  $("kmSub").textContent=t("kmTot")+" · "+fmt(t("kmSub"),{a:toBorder,h:Math.round(mins/60)});
+  $("kmTotal").textContent="≈ "+cum.toLocaleString("de-DE")+" km";
+  $("kmSub").textContent=fmt((ROUTE_TX[lang]||ROUTE_TX.uk).km,{h:Math.round(mins/60)});
 }
 function renderDist(){
   const map=[["chernihiv","chernihivR"],["nizhyn","nizhyn"],["prylutskyi","prylutskyi"],["koriukivka","koriukivka"],["novhorod","novhorod"]];
