@@ -775,7 +775,7 @@ const ATTACK_RE = /атак|удар|обстріл|влучан|акубаро�
 const KILLED_RE = /загину|загибл|забрал\S* житт|вбит|смертельн/i;
 // Vorwarnung: Start von Langstreckenbombern, Marschflugkörpern, Kinschal (kommt 1–3 Std. vor dem Einschlag)
 const STRAT_RE = /стратегічн\S* (авіац|бомбардувальник)|Ту-95|Ту-160|Ту-22|МіГ-31К|Міг-31К|пуск\S* (крилат|ракет)|ракетоносі|носі\S* (крилат|Калібр)/i;
-const NOHURT_RE = /постраждалих (немає|нема|не має|уточнюють)|без постраждалих|обійшлося без|ніхто не постраждав/i;
+const NOHURT_RE = /постраждалих (немає|нема|не має|уточнюють)|(інформаці\S*|даних|відомост\S*) про постраждалих (не надходил|немає|нема|поки немає|наразі немає)|(не надходил\S*|немає|відсутн\S*) (інформаці\S*|даних|відомост\S*) про постраждалих|без постраждалих|обійшлося без|ніхто не постраждав/i;
 const NOT_RE = /дайджест|новини тижня|суд|вирок|меморіал|конкурс|бюджет|маршрут|автобус|попрощал|жалоб|кадри|облог|2022|пам.?ят|розслідуван|ЧИТАТИ|історі|репортаж|інтерв|орден|нагород|солдат|військовослужб|захисник/i;
 // Gewicht je Meldung für den Tageswert
 const W = { transit: 0.1, oblast: 0.25, city: 2, heavy: 1.5, heavyCity: 5, boom: 3, hit: 2, hurt: 3, killed: 6, cityHit: 5, cityHurt: 10, strat: 0, prep: 0, prepStrong: 0, bombers: 0 };
@@ -993,6 +993,12 @@ async function updateThreat(env, force) {
     st.ev = st.ev.filter(([t, k]) => !(k === "cityHit" && Math.abs(t - Date.parse("2026-12-03T14:15:21Z")) < 5 * 60e3));
     st.city = (st.city || []).map((c) => (c.k === "impact" && AID_RE.test(c.x) ? { ...c, k: "info" } : c));
     st.fixAid = true; changed = true;
+  }
+  if (!st.fixHurt) { // „keine Informationen über Verletzte“ wurde als Verletzte gezählt (5.12.)
+    const wrong = (st.city || []).filter((c) => c.h && NOHURT_RE.test(c.x || "")).map((c) => c.t);
+    st.city = (st.city || []).map((c) => (c.h && NOHURT_RE.test(c.x || "") ? { ...c, h: 0 } : c));
+    st.ev = st.ev.map(([t, k, ...r]) => (k === "cityHurt" && wrong.some((w) => Math.abs(w - t) < 5 * 60e3) ? [t, "cityHit", ...r] : [t, k, ...r]));
+    st.fixHurt = true; changed = true;
   }
   const keep = Date.now() - KEEP_DAYS * DAY;
   st.ev = st.ev.filter(([t]) => t > keep).sort((a, b) => a[0] - b[0]);
