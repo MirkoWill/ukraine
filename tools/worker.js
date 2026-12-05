@@ -382,7 +382,7 @@ const TG_TEXT = {
     rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Рівень загрози в Чернігові: ${l}/5 — ${n}.`,
     why: { cityHurt: "Є постраждалі або загиблі в місті (24 год).", heavyCity6: "Ракети в напрямку Чернігова (6 год).", hit6: "Вибухи або влучання в місті (6 год).", nationMajor: "Тривога майже по всій Україні.", nationHigh: "Тривога в багатьох областях.", alarmHigher: "Тривоги довші, ніж останнім часом.", massive: "Уночі масована атака на Україну." },
     advice: "Будь ласка, будь обережна: при тривозі — в коридор чи ванну, подалі від вікон.",
-    air: { bombers: "⚠️ Стратегічна авіація в повітрі: ракетна атака можлива за 1–3 години, також на Чернігів. Тримай телефон поруч, при тривозі — одразу в коридор чи ванну (дві стіни від вулиці).", launched: "🔴 Відмічено пуски ракет. Залежно від типу вони можуть долетіти до Чернігова за кілька хвилин або до 2 годин. При тривозі — одразу в коридор чи ванну (дві стіни від вулиці) і залишатися там до відбою.", ballisticNorth: "🔴 Загроза балістики з півночі (Брянськ/Курськ). Ракета долітає за кілька хвилин — одразу в коридор чи ванну, подалі від вікон!", missilesNorth: "🔴 Ракети над Чернігівщиною. Одразу в коридор чи ванну, подалі від вікон!" },
+    air: { bombers: "⚠️ Стратегічна авіація в повітрі: ракетна атака можлива за 1–3 години, також на Чернігів. Тримай телефон поруч, при тривозі — одразу в коридор чи ванну (дві стіни від вулиці).", launchedFar: "🟠 Ракети летять на інші регіони (не на Чернігів). Курс може змінитися — тримай телефон поруч, при тривозі одразу в коридор чи ванну (дві стіни від вулиці).", launched: "🔴 Відмічено пуски ракет. Залежно від типу вони можуть долетіти до Чернігова за кілька хвилин або до 2 годин. При тривозі — одразу в коридор чи ванну (дві стіни від вулиці) і залишатися там до відбою.", ballisticNorth: "🔴 Загроза балістики з півночі (Брянськ/Курськ). Ракета долітає за кілька хвилин — одразу в коридор чи ванну, подалі від вікон!", missilesNorth: "🔴 Ракети над Чернігівщиною. Одразу в коридор чи ванну, подалі від вікон!" },
     srcName: { af: "Повітряні сили", mon: "Монітори (неофіційно)" },
     brief: { eve: "🌙 Вечірня ситуація, Чернігів", morn: "☀️ Ранкова ситуація, Чернігів", lvl: (l, n) => `Рівень загрози: ${l}/5 — ${n}.`,
       attack: ["Масована атака найближчими днями: малоймовірна.", "Масована атака найближчими днями: можлива.", "Масована атака найближчими днями: підвищена ймовірність.", "Масована атака найближчими днями: ймовірна."],
@@ -394,7 +394,7 @@ const TG_TEXT = {
       obl: (n, h) => `• Удари по області: ${n} повідомл.${h ? `, з постраждалими: ${h}` : ""}.`, nat: (d, m) => `• Уночі по Україні: ${d} дронів, ${m} ракет.`,
       fcNew: "Нове від моніторів", fcOld: (d) => `Нових ознак підготовки з минулого зведення немає (останні: ${d}).`, powT: (u) => `💡 Графік відключень на завтра вже є: ${u}`, powN: "💡 Графік на завтра ще не опубліковано (зазвичай пізно ввечері).", powCh: (n) => `💡 Сьогодні вже ${n} змін у графіку відключень — див. застосунок.` },
     upd: "🔴 Оновлення", tzShort: "(Київ)", noNews: "Нових повідомлень немає, ситуація без змін.", stay: "При тривозі — у безпечному місці до відбою.",
-    airShort: { bombers: "бомбардувальники в повітрі", launched: "триває ракетна атака", ballisticNorth: "балістика з півночі", missilesNorth: "ракети над Чернігівщиною" },
+    airShort: { bombers: "бомбардувальники в повітрі", launchedFar: "ракети летять на інші регіони", launched: "триває ракетна атака", ballisticNorth: "балістика з півночі", missilesNorth: "ракети над Чернігівщиною" },
     airEnd: "🟢 Гострої ракетної загрози більше не повідомляють. Залишати безпечне місце лише після відбою тривоги.",
     fc: "🟠 Прогноз: масована атака найближчими днями ймовірна.",
     fcBody: "Монітори повідомляють, що Росія завершує підготовку. Будь ласка, заряди телефон і павербанк, приготуй воду та теплі речі, при тривозі одразу йди в коридор чи ванну.",
@@ -422,7 +422,7 @@ const TG_TEXT = {
     rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Уровень угрозы в Чернигове: ${l}/5 — ${n}.`,
     why: { cityHurt: "Есть пострадавшие или погибшие в городе (24 ч).", heavyCity6: "Ракеты в направлении Чернигова (6 ч).", hit6: "Взрывы или попадания в городе (6 ч).", nationMajor: "Тревога почти по всей Украине.", nationHigh: "Тревога во многих областях.", alarmHigher: "Тревоги дольше, чем в последнее время.", massive: "Ночью массированная атака на Украину." },
     advice: "Пожалуйста, будь осторожна: при тревоге — в коридор или ванную, подальше от окон.",
-    air: { bombers: "⚠️ Стратегическая авиация в воздухе: ракетная атака возможна через 1–3 часа, в том числе на Чернигов. Держи телефон рядом, при тревоге — сразу в коридор или ванную (две стены от улицы).", launched: "🔴 Отмечены пуски ракет. В зависимости от типа они могут долететь до Чернигова за несколько минут или до 2 часов. При тревоге — сразу в коридор или ванную (две стены от улицы) и оставаться там до отбоя.", ballisticNorth: "🔴 Угроза баллистики с севера (Брянск/Курск). Ракета долетает за несколько минут — сразу в коридор или ванную, подальше от окон!", missilesNorth: "🔴 Ракеты над Черниговщиной. Сразу в коридор или ванную, подальше от окон!" },
+    air: { bombers: "⚠️ Стратегическая авиация в воздухе: ракетная атака возможна через 1–3 часа, в том числе на Чернигов. Держи телефон рядом, при тревоге — сразу в коридор или ванную (две стены от улицы).", launchedFar: "🟠 Ракеты летят на другие регионы (не на Чернигов). Курс может измениться — держи телефон рядом, при тревоге сразу в коридор или ванную (две стены от улицы).", launched: "🔴 Отмечены пуски ракет. В зависимости от типа они могут долететь до Чернигова за несколько минут или до 2 часов. При тревоге — сразу в коридор или ванную (две стены от улицы) и оставаться там до отбоя.", ballisticNorth: "🔴 Угроза баллистики с севера (Брянск/Курск). Ракета долетает за несколько минут — сразу в коридор или ванную, подальше от окон!", missilesNorth: "🔴 Ракеты над Черниговщиной. Сразу в коридор или ванную, подальше от окон!" },
     srcName: { af: "Воздушные силы", mon: "Мониторы (неофициально)" },
     brief: { eve: "🌙 Вечерняя обстановка, Чернигов", morn: "☀️ Утренняя обстановка, Чернигов", lvl: (l, n) => `Уровень угрозы: ${l}/5 — ${n}.`,
       attack: ["Массированная атака в ближайшие дни: маловероятна.", "Массированная атака в ближайшие дни: возможна.", "Массированная атака в ближайшие дни: повышенная вероятность.", "Массированная атака в ближайшие дни: вероятна."],
@@ -434,7 +434,7 @@ const TG_TEXT = {
       obl: (n, h) => `• Удары по области: ${n} сообщ.${h ? `, с пострадавшими: ${h}` : ""}.`, nat: (d, m) => `• Ночью по Украине: ${d} дронов, ${m} ракет.`,
       fcNew: "Новое от мониторов", fcOld: (d) => `Новых признаков подготовки с прошлой сводки нет (последние: ${d}).`, powT: (u) => `💡 График отключений на завтра уже есть: ${u}`, powN: "💡 График на завтра ещё не опубликован (обычно поздно вечером).", powCh: (n) => `💡 Сегодня уже ${n} изменений в графике отключений — см. приложение.` },
     upd: "🔴 Обновление", tzShort: "(Киев)", noNews: "Новых сообщений нет, ситуация без изменений.", stay: "При тревоге — в безопасном месте до отбоя.",
-    airShort: { bombers: "бомбардировщики в воздухе", launched: "идёт ракетная атака", ballisticNorth: "баллистика с севера", missilesNorth: "ракеты над Черниговщиной" },
+    airShort: { bombers: "бомбардировщики в воздухе", launchedFar: "ракеты летят на другие регионы", launched: "идёт ракетная атака", ballisticNorth: "баллистика с севера", missilesNorth: "ракеты над Черниговщиной" },
     airEnd: "🟢 Об острой ракетной угрозе больше не сообщают. Покидать безопасное место только после отбоя тревоги.",
     fc: "🟠 Прогноз: массированная атака в ближайшие дни вероятна.",
     fcBody: "Мониторы сообщают, что Россия завершает подготовку. Пожалуйста, заряди телефон и павербанк, приготовь воду и тёплые вещи, при тревоге сразу иди в коридор или ванную.",
@@ -462,7 +462,7 @@ const TG_TEXT = {
     rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Gefahrenstufe Tschernihiw: ${l}/5 – ${n}.`,
     why: { cityHurt: "Verletzte oder Tote in der Stadt (24 Std.).", heavyCity6: "Raketen Richtung Tschernihiw (6 Std.).", hit6: "Explosionen oder Einschläge in der Stadt (6 Std.).", nationMajor: "Alarm in fast der ganzen Ukraine.", nationHigh: "Alarm in vielen Oblasten.", alarmHigher: "Längere Alarme als zuletzt.", massive: "Nachts Großangriff auf die Ukraine." },
     advice: "Bitte vorsichtig sein und bei Alarm in Flur oder Bad gehen.",
-    air: { bombers: "⚠️ Langstreckenbomber in der Luft: Raketenangriff in 1–3 Stunden möglich, auch auf Tschernihiw. Telefon in der Nähe lassen, bei Alarm sofort in Flur oder Bad (zwei Wände zur Straße).", launched: "🔴 Raketenstarts gemeldet. Je nach Typ können Raketen Tschernihiw in wenigen Minuten bis 2 Stunden erreichen. Bei Alarm sofort in Flur oder Bad (zwei Wände zur Straße) und dort bis zur Entwarnung bleiben.", ballisticNorth: "🔴 Ballistische Raketen aus dem Norden (Brjansk/Kursk) möglich. Flugzeit nur Minuten – sofort in Flur oder Bad, weg von Fenstern!", missilesNorth: "🔴 Raketen über der Oblast Tschernihiw gemeldet. Sofort in Flur oder Bad, weg von Fenstern!" },
+    air: { bombers: "⚠️ Langstreckenbomber in der Luft: Raketenangriff in 1–3 Stunden möglich, auch auf Tschernihiw. Telefon in der Nähe lassen, bei Alarm sofort in Flur oder Bad (zwei Wände zur Straße).", launchedFar: "🟠 Raketen fliegen auf andere Regionen (nicht auf Tschernihiw). Kurswechsel möglich – Telefon in der Nähe, bei Alarm sofort in Flur oder Bad (zwei Wände zur Straße).", launched: "🔴 Raketenstarts gemeldet. Je nach Typ können Raketen Tschernihiw in wenigen Minuten bis 2 Stunden erreichen. Bei Alarm sofort in Flur oder Bad (zwei Wände zur Straße) und dort bis zur Entwarnung bleiben.", ballisticNorth: "🔴 Ballistische Raketen aus dem Norden (Brjansk/Kursk) möglich. Flugzeit nur Minuten – sofort in Flur oder Bad, weg von Fenstern!", missilesNorth: "🔴 Raketen über der Oblast Tschernihiw gemeldet. Sofort in Flur oder Bad, weg von Fenstern!" },
     srcName: { af: "Luftwaffe", mon: "Beobachter (inoffiziell)" },
     brief: { eve: "🌙 Abend-Lage Tschernihiw", morn: "☀️ Morgen-Lage Tschernihiw", lvl: (l, n) => `Gefahrenstufe: ${l}/5 – ${n}.`,
       attack: ["Großangriff in den nächsten Tagen: wenig wahrscheinlich.", "Großangriff in den nächsten Tagen: möglich.", "Großangriff in den nächsten Tagen: erhöhte Wahrscheinlichkeit.", "Großangriff in den nächsten Tagen: wahrscheinlich."],
@@ -474,7 +474,7 @@ const TG_TEXT = {
       obl: (n, h) => `• Angriffe in der Oblast: ${n} Meldungen${h ? `, mit Verletzten/Toten: ${h}` : ""}.`, nat: (d, m) => `• Nachts landesweit: ${d} Drohnen, ${m} Raketen.`,
       fcNew: "Neu von Beobachtern", fcOld: (d) => `Seit der letzten Meldung keine neuen Hinweise auf Vorbereitung (zuletzt: ${d}).`, powT: (u) => `💡 Stromplan für morgen ist da: ${u}`, powN: "💡 Stromplan für morgen noch nicht veröffentlicht (meist spät abends).", powCh: (n) => `💡 Heute schon ${n} Änderungen am Stromplan – siehe App.` },
     upd: "🔴 Lage-Update", tzShort: "(Kyjiw)", noNews: "Keine neuen Meldungen, Lage unverändert.", stay: "Bei Alarm an einem sicheren Platz bleiben, bis die Entwarnung kommt.",
-    airShort: { bombers: "Bomber in der Luft", launched: "Raketenangriff läuft", ballisticNorth: "Ballistik aus dem Norden", missilesNorth: "Raketen über der Oblast Tschernihiw" },
+    airShort: { bombers: "Bomber in der Luft", launchedFar: "Raketen fliegen auf andere Regionen", launched: "Raketenangriff läuft", ballisticNorth: "Ballistik aus dem Norden", missilesNorth: "Raketen über der Oblast Tschernihiw" },
     airEnd: "🟢 Keine akute Raketengefahr mehr gemeldet. Den sicheren Platz erst nach der Entwarnung verlassen.",
     fc: "🟠 Ausblick: Großangriff in den nächsten Tagen wahrscheinlich.",
     fcBody: "Beobachter melden, dass Russland die Vorbereitung abschließt. Telefon und Powerbank laden, Wasser und warme Sachen bereitlegen, bei Alarm sofort in Flur oder Bad (zwei Wände zur Straße).",
@@ -1202,7 +1202,7 @@ function assessDest(st) {
   }
   return { hours: 6, drones, missiles };
 }
-const AIR_RANK = { bombers: 1, launched: 2, ballisticNorth: 3, missilesNorth: 4 };
+const AIR_RANK = { bombers: 1, launched: 2, launchedFar: 2, ballisticNorth: 3, missilesNorth: 4 };
 const AIR_WINDOW = { bombers: 4 * 3600e3, launched: 3 * 3600e3, ballisticNorth: 30 * 60e3, missilesNorth: 45 * 60e3 };
 function assessAir(st) {
   const now = Date.now(), A = (st && st.air) || [];
@@ -1219,12 +1219,19 @@ function assessAir(st) {
   const since = rel.length ? rel[0].t : now;
   const items = A.filter((a, i) => (AIR_RANK[a.ph] || a.ph === "ballistic") && !A.slice(i + 1).some((b) => b.x === a.x)).slice(-6).reverse()
     .map((a) => ({ at: new Date(a.t).toISOString(), src: a.src, ph: a.ph, x: a.x }));
-  // Raketenstarts ohne Bezug zu uns (z. B. Ziel Tscherkassy, Odesa): Stufe 4 statt 5.
-  // Stufe 5 nur, wenn eine Meldung der letzten 30 Min. Tschernihiw, den Norden oder Kiew nennt.
-  const near = phase === "launched" && A.some((a) => now - a.t < 30 * 60e3 && a.ph !== "end" && NEAR_RE.test(a.x || ""));
-  const level = phase === "ballisticNorth" ? 4 : phase === "launched" && !near ? 4 : 5;
-  return { phase, rank: AIR_RANK[phase], level, near, since: new Date(since).toISOString(), items };
+  // Raketenstarts: zuerst Stufe 5. Erst wenn alle Meldungen der letzten 30 Min. ein Ziel nennen und keins davon
+  // bei uns liegt (Tschernihiw, Norden, Kiew), Stufe 4 mit Vorbehalt („launchedFar“). Neue Meldung ohne Ziel → wieder 5.
+  if (phase === "launched") {
+    const ev = A.filter((a) => a.ph === "launched" || a.ph === "ballistic");
+    let recent = ev.filter((a) => now - a.t < 30 * 60e3);
+    if (!recent.length) recent = ev.slice(-1); // seit 30 Min. nichts Neues: die letzte Meldung zählt
+    if (recent.length && recent.every((a) => AIM_RE.test(a.x || "")) && !recent.some((a) => NEAR_RE.test(a.x || ""))) phase = "launchedFar";
+  }
+  const level = phase === "ballisticNorth" || phase === "launchedFar" ? 4 : 5;
+  return { phase, rank: AIR_RANK[phase], level, since: new Date(since).toISOString(), items };
 }
+// Meldung nennt ein Ziel/eine Richtung („на Канів“, „у напрямку Тальне“, „на Черкащину“)
+const AIM_RE = /(^|\s)(на|у напрямку|в напрямку|напрямок|курсом на|в бік|у бік|повз)\s+[А-ЯІЇЄҐ]/;
 const NEAR_RE = /Чернігів|Чернігов|Ніжин|Бровар|Остер|Київ|Києв|Брянськ|Курськ|півн/i;
 // Stufe 5: alle 2 Min. Lage-Update mit neuen Meldungen, ohne Neues alle 10 Min. „unverändert“
 // Ohne eigenen Speicher (Schreiblimit): Takt aus der Uhrzeit. In jeder geraden Minute gehen die Meldungen raus,
@@ -1519,7 +1526,7 @@ function assessThreat(st, last24h, nation, hist) {
   const strat = st.ev.filter(([t, k]) => k === "strat" && t > now - 3 * 3600e3).map(([t]) => t);
   let air = assessAir(st);
   // Angriff vorbei: landesweit wieder übliche Alarmlage und seit 60 Min. keine neue Raketenmeldung → akute Phase endet
-  if (air && air.phase === "launched" && nation && nation.level === "normal") {
+  if (air && (air.phase === "launched" || air.phase === "launchedFar") && nation && nation.level === "normal") {
     const lastRel = Math.max(0, ...((st.air || []).filter((a) => AIR_RANK[a.ph] >= 2 || a.ph === "ballistic").map((a) => a.t)));
     if (Date.now() - lastRel > 60 * 60e3) air = null;
   }
