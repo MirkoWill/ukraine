@@ -383,7 +383,7 @@ const TG_TEXT = {
     lvl: ["", "спокійно", "звично", "підвищено", "високо", "критично"],
     lvlLine: (l, n) => `Рівень загрози в Чернігові: ${l}/5 — ${n}.`,
     rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Рівень загрози в Чернігові: ${l}/5 — ${n}.`,
-    why: { cityHurt: "Є постраждалі або загиблі в місті (24 год).", heavyCity6: "Ракети в напрямку Чернігова (6 год).", hit6: "Вибухи або влучання в місті (6 год).", nationMajor: "Тривога майже по всій Україні.", nationHigh: "Тривога в багатьох областях.", alarmHigher: "Тривоги довші, ніж останнім часом.", massive: "Уночі масована атака на Україну." },
+    why: { cityHurt: "Є постраждалі або загиблі в місті (24 год).", cityHit24: "Влучання в місті (24 год).", heavyCity6: "Ракети в напрямку Чернігова (6 год).", hit6: "Вибухи або влучання в місті (6 год).", nationMajor: "Тривога майже по всій Україні.", nationHigh: "Тривога в багатьох областях.", alarmHigher: "Тривоги довші, ніж останнім часом.", massive: "Уночі масована атака на Україну." },
     advice: "Будь ласка, будь обережна: при тривозі — в коридор чи ванну, подалі від вікон.",
     air: { bombers: "⚠️ Стратегічна авіація в повітрі: ракетна атака можлива за 1–3 години, також на Чернігів. Тримай телефон поруч, при тривозі — одразу в коридор чи ванну (дві стіни від вулиці).", launchedFar: "🟠 Ракети летять на інші регіони (не на Чернігів). Курс може змінитися — тримай телефон поруч, при тривозі одразу в коридор чи ванну (дві стіни від вулиці).", launched: "🔴 Відмічено пуски ракет. Залежно від типу вони можуть долетіти до Чернігова за кілька хвилин або до 2 годин. При тривозі — одразу в коридор чи ванну (дві стіни від вулиці) і залишатися там до відбою.", ballisticNorth: "🔴 Загроза балістики з півночі (Брянськ/Курськ). Ракета долітає за кілька хвилин — одразу в коридор чи ванну, подалі від вікон!", missilesNorth: "🔴 Ракети над Чернігівщиною. Одразу в коридор чи ванну, подалі від вікон!" },
     srcName: { af: "Повітряні сили", mon: "Монітори (неофіційно)" },
@@ -423,7 +423,7 @@ const TG_TEXT = {
     lvl: ["", "спокойно", "обычно", "повышенно", "высоко", "критично"],
     lvlLine: (l, n) => `Уровень угрозы в Чернигове: ${l}/5 — ${n}.`,
     rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Уровень угрозы в Чернигове: ${l}/5 — ${n}.`,
-    why: { cityHurt: "Есть пострадавшие или погибшие в городе (24 ч).", heavyCity6: "Ракеты в направлении Чернигова (6 ч).", hit6: "Взрывы или попадания в городе (6 ч).", nationMajor: "Тревога почти по всей Украине.", nationHigh: "Тревога во многих областях.", alarmHigher: "Тревоги дольше, чем в последнее время.", massive: "Ночью массированная атака на Украину." },
+    why: { cityHurt: "Есть пострадавшие или погибшие в городе (24 ч).", cityHit24: "Попадание в городе (24 ч).", heavyCity6: "Ракеты в направлении Чернигова (6 ч).", hit6: "Взрывы или попадания в городе (6 ч).", nationMajor: "Тревога почти по всей Украине.", nationHigh: "Тревога во многих областях.", alarmHigher: "Тревоги дольше, чем в последнее время.", massive: "Ночью массированная атака на Украину." },
     advice: "Пожалуйста, будь осторожна: при тревоге — в коридор или ванную, подальше от окон.",
     air: { bombers: "⚠️ Стратегическая авиация в воздухе: ракетная атака возможна через 1–3 часа, в том числе на Чернигов. Держи телефон рядом, при тревоге — сразу в коридор или ванную (две стены от улицы).", launchedFar: "🟠 Ракеты летят на другие регионы (не на Чернигов). Курс может измениться — держи телефон рядом, при тревоге сразу в коридор или ванную (две стены от улицы).", launched: "🔴 Отмечены пуски ракет. В зависимости от типа они могут долететь до Чернигова за несколько минут или до 2 часов. При тревоге — сразу в коридор или ванную (две стены от улицы) и оставаться там до отбоя.", ballisticNorth: "🔴 Угроза баллистики с севера (Брянск/Курск). Ракета долетает за несколько минут — сразу в коридор или ванную, подальше от окон!", missilesNorth: "🔴 Ракеты над Черниговщиной. Сразу в коридор или ванную, подальше от окон!" },
     srcName: { af: "Воздушные силы", mon: "Мониторы (неофициально)" },
@@ -463,7 +463,7 @@ const TG_TEXT = {
     lvl: ["", "ruhig", "normal", "erhöht", "hoch", "kritisch"],
     lvlLine: (l, n) => `Gefahrenstufe Tschernihiw: ${l}/5 – ${n}.`,
     rise: (l, n) => (l >= 5 ? "🔴" : "🟠") + ` Gefahrenstufe Tschernihiw: ${l}/5 – ${n}.`,
-    why: { cityHurt: "Verletzte oder Tote in der Stadt (24 Std.).", heavyCity6: "Raketen Richtung Tschernihiw (6 Std.).", hit6: "Explosionen oder Einschläge in der Stadt (6 Std.).", nationMajor: "Alarm in fast der ganzen Ukraine.", nationHigh: "Alarm in vielen Oblasten.", alarmHigher: "Längere Alarme als zuletzt.", massive: "Nachts Großangriff auf die Ukraine." },
+    why: { cityHurt: "Verletzte oder Tote in der Stadt (24 Std.).", cityHit24: "Einschlag in der Stadt (24 Std.).", heavyCity6: "Raketen Richtung Tschernihiw (6 Std.).", hit6: "Explosionen oder Einschläge in der Stadt (6 Std.).", nationMajor: "Alarm in fast der ganzen Ukraine.", nationHigh: "Alarm in vielen Oblasten.", alarmHigher: "Längere Alarme als zuletzt.", massive: "Nachts Großangriff auf die Ukraine." },
     advice: "Bitte vorsichtig sein und bei Alarm in Flur oder Bad gehen.",
     air: { bombers: "⚠️ Langstreckenbomber in der Luft: Raketenangriff in 1–3 Stunden möglich, auch auf Tschernihiw. Telefon in der Nähe lassen, bei Alarm sofort in Flur oder Bad (zwei Wände zur Straße).", launchedFar: "🟠 Raketen fliegen auf andere Regionen (nicht auf Tschernihiw). Kurswechsel möglich – Telefon in der Nähe, bei Alarm sofort in Flur oder Bad (zwei Wände zur Straße).", launched: "🔴 Raketenstarts gemeldet. Je nach Typ können Raketen Tschernihiw in wenigen Minuten bis 2 Stunden erreichen. Bei Alarm sofort in Flur oder Bad (zwei Wände zur Straße) und dort bis zur Entwarnung bleiben.", ballisticNorth: "🔴 Ballistische Raketen aus dem Norden (Brjansk/Kursk) möglich. Flugzeit nur Minuten – sofort in Flur oder Bad, weg von Fenstern!", missilesNorth: "🔴 Raketen über der Oblast Tschernihiw gemeldet. Sofort in Flur oder Bad, weg von Fenstern!" },
     srcName: { af: "Luftwaffe", mon: "Beobachter (inoffiziell)" },
@@ -1574,6 +1574,7 @@ function assessThreat(st, last24h, nation, hist) {
   let level = levels[0];
   const why = [];
   if (c.cityHurt) why.push("cityHurt");
+  else if (c.cityHit) why.push("cityHit24");
   if (h6.cityHurt) level = Math.max(level, 5);
   if (h6.heavyCity) { level = Math.max(level, 4); why.push("heavyCity6"); }
   if (h6.boom || h6.cityHit) why.push("hit6");
