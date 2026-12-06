@@ -1802,7 +1802,9 @@ export default {
         const r = await tripReport(env, b);
         return r ? json(r, 200, nostore) : json({ error: "Angabe fehlt" }, 400, nostore);
       }
-      return json((await kv(env).get("trip_pos", "json")) || {}, 200, nostore);
+      const pos = (await kv(env).get("trip_pos", "json")) || {};
+      if (pos.stateId) try { const [ar] = await getAreas(); const x = ar._states && ar._states[pos.stateId]; if (x) pos.stateStatus = x.status; } catch (e) {}
+      return json(pos, 200, nostore);
     }
     if (path === "/alive") {
       if (!kv(env)) return json({ error: "Kein KV-Speicher verbunden" }, 503);
