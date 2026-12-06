@@ -1327,7 +1327,7 @@ const TRIP_TEXT = {
   },
 };
 for (const l of Object.keys(TRIP_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].trip = TRIP_TEXT[l];
-const tripOn = (now = Date.now(), pos = null) => now >= TRIP.from && now < TRIP.to && !(pos && pos.done);
+const tripOn = (now = Date.now(), pos = null) => now >= TRIP.from && now < TRIP.to && !(pos && pos.done && pos.at >= TRIP.from); // Test-Meldungen vor dem Start beenden nichts
 // ---------- Reise-Etappen und aktueller Ort (aus der App) ----------
 const TRIP_CP = ["dep", "kyivArr", "kyivDep", "kamArr", "kamDep", "border", "home"];
 const TRIP_CP_TEXT = {

@@ -1449,7 +1449,7 @@ async function tripSend(body){
 }
 function renderTrip(){
   const c=$("tripCard");if(!c)return;const U=TRIP_UI[lang]||TRIP_UI.uk,P=TRIP_POS||{};
-  const show=!!alivePin()&&Date.now()<TRIP_END&&!(P.done&&Date.now()-P.at>12*3600e3);
+  const show=!!alivePin()&&Date.now()<TRIP_END&&!(P.done&&P.at>=TRIP_START&&Date.now()-P.at>12*3600e3);
   c.hidden=!show;if($("tripLinkBox")){$("tripLinkBox").hidden=!show;$("tripLink").textContent=(ROUTE_TX[lang]||ROUTE_TX.uk).link}
   const pt=document.querySelector('#v-route [data-i="planT"]');if(pt)pt.textContent=(ROUTE_TX[lang]||ROUTE_TX.uk).plan;
   if(!show)return;
