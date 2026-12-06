@@ -887,6 +887,13 @@ function takePost(st, kind, p) {
   // Dieselbe Nachricht wird oft mehrmals gepostet; mehrere Explosionen kurz hintereinander zählen einmal
   const key = p.text.replace(/\s+/g, " ").slice(0, 60), nkey = "n:" + normText(p.text).slice(0, 80);
   if (st.keys.some(([k, t]) => (k === key || k === nkey) && Math.abs(p.at - t) < 2 * DAY)) return;
+  // Rückblick („Учора росіяни атакували Чернігів …“): kein neuer Treffer. Meldet er Verletzte,
+  // wird der Treffer von gestern (bis 36 Std. zurück) zu „mit Verletzten“, zum damaligen Zeitpunkt.
+  if ((c === "cityHit" || c === "cityHurt") && RETRO_RE.test(p.text)) {
+    st.keys.push([key, p.at], [nkey, p.at]);
+    if (c === "cityHurt") { const e = st.ev.filter(([t, k]) => (k === "cityHit" || k === "cityHurt") && t < p.at - 3600e3 && t > p.at - 36 * 3600e3).pop(); if (e) e[1] = "cityHurt"; }
+    return;
+  }
   // Treffer in der Stadt: dieselbe Meldung (auch leicht verändert, z. B. erneut gepostet) zählt in 12 Std. nur einmal
   if ((c === "cityHit" || c === "cityHurt") && (st.city || []).some((x) => (x.k === "impact" || x.k === "boom") && p.at - x.t > 60e3 && p.at - x.t < 12 * 3600e3 && sameText(x.x, p.text))) return;
   st.keys.push([key, p.at], [nkey, p.at]);
@@ -894,6 +901,7 @@ function takePost(st, kind, p) {
   st.ev.push([p.at, c]);
 }
 const THREAT_BACK = KEEP_DAYS * DAY;
+const RETRO_RE = /(^|[\s«"(])(учора|вчора|минулої доби|за минулу добу|напередодні|протягом (минулої )?доби|за добу)(?![а-яіїєґ])/i;
 async function updateThreat(env, force) {
   const st = (await kv(env).get("threat3", "json")) || { ev: [], keys: [], nights: {}, last: {}, back: {}, done: {} };
   const chans = [...TG_CHANNELS, [MONITOR, "monitor"]];
@@ -999,6 +1007,15 @@ async function updateThreat(env, force) {
     st.city = (st.city || []).map((c) => (c.k === "impact" && AID_RE.test(c.x) ? { ...c, k: "info" } : c));
     st.fixAid = true; changed = true;
   }
+  if (!st.fixRetro) { // Rückblick der Gebietsverwaltung 6.12. 07:01 UTC wurde als neuer Treffer gezählt
+    const T0 = Date.parse("2026-12-06T07:01:29Z");
+    if (st.ev.some(([t, k]) => k === "cityHurt" && Math.abs(t - T0) < 2 * 60e3)) {
+      st.ev = st.ev.filter(([t, k]) => !((k === "cityHit" || k === "cityHurt") && Math.abs(t - T0) < 2 * 60e3));
+      const e = st.ev.filter(([t, k]) => k === "cityHit" && t < T0 && t > T0 - 36 * 3600e3).pop(); if (e) e[1] = "cityHurt";
+    }
+    st.city = (st.city || []).map((c) => (c.src === "oda" && Math.abs(c.t - T0) < 2 * 60e3 && c.k === "impact" ? { ...c, k: "info" } : c));
+    st.fixRetro = true; changed = true;
+  }
   if (!st.fixRepost) { // Suspilne hat die Meldung zum Nova-Poschta-Terminal um 16:31 UTC erneut gepostet (5.12.)
     st.ev = st.ev.filter(([t, k]) => !((k === "cityHit" || k === "cityHurt") && Math.abs(t - Date.parse("2026-12-05T16:31:21Z")) < 2 * 60e3));
     st.fixRepost = true; changed = true;
@@ -1058,7 +1075,7 @@ function cityItems(text, src) {
 function takeCity(st, src, p) {
   st.city = st.city || [];
   if (Date.now() - p.at > DAY) return false;
-  const its = cityItems(p.text, src);
+  const its = cityItems(p.text, src).map((it) => (RETRO_RE.test(p.text) && (it.k === "impact" || it.k === "boom") ? { ...it, k: "info" } : it)); // Rückblick = kein neuer Treffer
   const old = st.city.find((c) => c.id === src + p.id);
   if (old) { // schon erfasst; nur neu einordnen, wenn die Erkennung inzwischen „Einschlag“ statt „Strom“ ergibt
     if (!((old.k === "power" || old.k === "info") && its[0] && its[0].k === "impact")) return false;
@@ -1452,7 +1469,6 @@ async function threatAlert(env, th, st) {
   await kv(env).put("event", JSON.stringify({ kind: "threat", at: new Date().toISOString(), level: L, why: th.why }));
   await pushAll(env);
   await tgBroadcast(env, (T) => [T.rise(L, T.lvl[L]), ...th.why.map((w) => T.why[w]).filter(Boolean), T.advice, `${T.app}: ${SITE}#news`].join("\n"));
-  await adminSend(env, `🔎 Kontrolle für Mirko: Stufe ${L} – ausgelöst durch:\n${evidence(st, th)}\n\nWirkt das falsch? Dann bitte Claude Bescheid geben.`);
 }
 // Belege der letzten 6 Std. im Wortlaut, damit ein Fehlalarm sofort auffällt
 function evidence(st, th) {
