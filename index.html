@@ -1518,9 +1518,9 @@ function renderTravel(){
   $("taT").textContent=X.taT;$("taList").innerHTML=X.ta.map(([h,x])=>`<div class="row"><div class="grow"><div class="name">${h}</div><div class="sub">${x}</div></div></div>`).join("");
   $("tlT").textContent=X.tlT;$("tlMore").textContent=X.tlMore;
   if(STATS){const p=plan("bus",dep);$("tlLegs").innerHTML=p.rows.map(r=>`<div class="leg"><span class="t">${hh(r.start)}</span><span><b>${t("areas")[r.a]}</b>${r.ch?` <span class="muted small">· ${t("change")}</span>`:""}</span><span class="pct ${cls(r.r)}">${num(r.r.toFixed(0))} %</span></div>`).join("");$("tlSum").textContent=fmt(X.arr,{a:hh(p.arr)})}
-  $("ckT").textContent=X.ckT;let ck={};try{ck=JSON.parse(localStorage.getItem("ck")||"{}")}catch(e){}
+  $("ckT").textContent=X.ckT;let ck={};try{ck=JSON.parse(localStorage.getItem("ck2")||"{}")}catch(e){}
   $("ckList").innerHTML=X.ck.map((x,i)=>`<label class="row" style="gap:10px;cursor:pointer"><input type="checkbox" data-ck="${i}"${ck[i]?" checked":""}><span class="grow">${x}</span></label>`).join("");
-  $("ckList").querySelectorAll("input").forEach(el=>el.onchange=()=>{ck[el.dataset.ck]=el.checked;try{localStorage.setItem("ck",JSON.stringify(ck))}catch(e){}});
+  $("ckList").querySelectorAll("input").forEach(el=>el.onchange=()=>{ck[el.dataset.ck]=el.checked;try{localStorage.setItem("ck2",JSON.stringify(ck))}catch(e){}});
   $("bdT").textContent=X.bdT;$("bdBody").innerHTML=X.bd;
 }
 function renderLive(){

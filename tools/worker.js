@@ -1892,6 +1892,9 @@ export default {
       // Jeder Schritt einzeln abgesichert: ein Fehler darf die Lage-Meldungen nicht verhindern
       if (th && th.ready) await threatAlert(env, th, st).catch(() => {});
       await watchdog(env, st, true).catch(() => {});
+      if (!(await kv(env).get("tripReset1"))) { // Tests vom 6.12. zurücksetzen (einmalig)
+        await kv(env).delete("trip_pos"); await kv(env).delete("trip_st"); await kv(env).put("tripReset1", "1");
+      }
       await tripTick(env, areas, st).catch(() => {});
       if (th) await airDigest(env, st, th.air).catch(() => {});
       // News vorbereiten: jede Minute eine Sprache, also jede Sprache alle 2 Min. frisch
