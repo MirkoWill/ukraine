@@ -1419,6 +1419,98 @@ async function tripTest(env, chat) {
   }
 }
 
+
+// ---- Wetter: Straßenglätte an den Orten der Reise (Open-Meteo, Ersatz: MET Norway) ----
+const WX_PLACES = { chernihiv_city: [51.494, 31.294], kyiv: [50.45, 30.523], zhytomyr: [50.254, 28.658], khmelnytskyi: [49.422, 26.987], kamianets: [48.678, 26.585] };
+const WX_SNOW = new Set([71, 73, 75, 77, 85, 86]), WX_FRZ = new Set([56, 57, 66, 67]);
+// eine Stunde → [Stufe 0–3, Art]; wet = Niederschlag in den 6 Std. davor (mm)
+function iceHour(h, wet) {
+  const T = h.T, p = h.p || 0;
+  if (T === null || T === undefined) return [0, ""];
+  if (WX_FRZ.has(h.c) || (h.c === "sleet" && T <= 0.5)) return [3, "frz"];
+  if ((h.sn > 0 || WX_SNOW.has(h.c) || h.c === "snow" || h.c === "sleet") && T <= 1.5) return [h.sn >= 1 || p >= 1.5 ? 3 : 2, "snow"];
+  if (p >= 0.1 && T <= 0.5) return [3, "rainFrz"];
+  if (T <= 0 && wet >= 0.3) return [2, "wetFrz"];
+  if (T <= 0 && h.d !== null && h.d !== undefined && T - h.d <= 1.5) return [1, "frost"];
+  return [0, ""];
+}
+function wxSummary(hours, now) {
+  const H = hours.filter((h) => h.t > now - 7 * 3600e3).sort((a, b) => a.t - b.t);
+  const next = [];
+  let best = [0, ""], from = null, to = null, tmin = null, tmax = null;
+  for (let i = 0; i < H.length; i++) {
+    const h = H[i]; if (h.t < now - 3600e3 || h.t > now + 24 * 3600e3) continue;
+    const wet = H.filter((x) => x.t < h.t && x.t >= h.t - 6 * 3600e3).reduce((s, x) => s + (x.p || 0), 0);
+    const [l, k] = iceHour(h, wet);
+    tmin = tmin === null ? h.T : Math.min(tmin, h.T); tmax = tmax === null ? h.T : Math.max(tmax, h.T);
+    if (l > best[0]) { best = [l, k]; from = h.t; to = h.t; } else if (l === best[0] && l > 0) to = h.t;
+    next.push([h.t, Math.round(h.T), l]);
+  }
+  return { lvl: best[0], kind: best[1], from, to, tmin: tmin === null ? null : Math.round(tmin), tmax: tmax === null ? null : Math.round(tmax), h: next.filter((_, i) => i % 3 === 0) };
+}
+async function wxOpenMeteo(pts) {
+  const q = (i) => pts.map((p) => p[i]).join(",");
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${q(0)}&longitude=${q(1)}&hourly=temperature_2m,dew_point_2m,precipitation,snowfall,weather_code&past_hours=8&forecast_hours=30&timeformat=unixtime&timezone=GMT`, { headers: { "user-agent": "travel-safety-helper/1.0" } });
+  const d = await r.json();
+  const arr = Array.isArray(d) ? d : [d];
+  if (!r.ok || arr.length !== pts.length || !arr[0].hourly) throw new Error("open-meteo " + r.status + " " + String(d && d.reason || "").slice(0, 80));
+  return arr.map((x) => { const H = x.hourly; return H.time.map((t, i) => ({ t: t * 1000, T: H.temperature_2m[i], d: H.dew_point_2m[i], p: H.precipitation[i], sn: H.snowfall[i], c: H.weather_code[i] })); });
+}
+async function wxMet(p) {
+  const r = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${p[0].toFixed(3)}&lon=${p[1].toFixed(3)}`, { headers: { "user-agent": "travel-safety-helper/1.0" } });
+  if (!r.ok) throw new Error("met.no " + r.status);
+  const d = await r.json();
+  return d.properties.timeseries.slice(0, 32).map((x) => {
+    const i = x.data.instant.details, n = x.data.next_1_hours || {}, sym = (n.summary && n.summary.symbol_code) || "", p = (n.details && n.details.precipitation_amount) || 0;
+    const c = /sleet/.test(sym) ? "sleet" : /snow/.test(sym) ? "snow" : /rain/.test(sym) ? "rain" : "";
+    return { t: Date.parse(x.time), T: i.air_temperature, d: i.dew_point_temperature, p, sn: c === "snow" ? p : 0, c };
+  });
+}
+// alle 30 Min.; aktueller Ort aus der Reise-Meldung kommt dazu
+async function refreshWx(env, force) {
+  const old = await kv(env).get("wx", "json").catch(() => null);
+  const now = Date.now();
+  if (!force && old && now - old.at < 30 * 60e3) return old;
+  const pos = await kv(env).get("trip_pos", "json").catch(() => null);
+  const keys = Object.keys(WX_PLACES), pts = keys.map((k) => WX_PLACES[k]);
+  if (pos && pos.lat && pos.lon && tripOn(now, pos)) { keys.push("pos"); pts.push([+pos.lat, +pos.lon]); }
+  let raw, src = "open-meteo";
+  try { raw = await wxOpenMeteo(pts); }
+  catch (e) { src = "met.no"; raw = []; for (const p of pts) raw.push(await wxMet(p)); }
+  const places = {};
+  keys.forEach((k, i) => { places[k] = wxSummary(raw[i], now); });
+  if (places.pos) places.pos.name = [pos.city || pos.place, pos.state].filter(Boolean).join(", ");
+  const wx = { at: now, src, places };
+  await kv(env).put("wx", JSON.stringify(wx));
+  return wx;
+}
+const WX_TEXT = {
+  uk: { l: "uk", kind: { frz: "крижаний дощ", rainFrz: "дощ при морозі – ожеледь", snow: "сніг / сніжна каша", wetFrz: "мокра дорога замерзає", frost: "можлива ожеледь (іній)" }, lvl: ["", "ймовірна", "висока", "дуже висока"],
+    warn: "🧊 Ожеледиця на дорогах", line: (p, l, k, f, t) => `• ${p}: небезпека ${l} – ${k}, ${f}–${t}`, todo: "Автобус/авто: більше часу на дорогу, обережно на зупинках і сходах, взуття з протектором. Затримки – нормально.", brief: (l, k, f, t) => `🧊 Ожеледиця: небезпека ${l} – ${k} (${f}–${t}).` },
+  ru: { l: "ru", kind: { frz: "ледяной дождь", rainFrz: "дождь при морозе – гололёд", snow: "снег / снежная каша", wetFrz: "мокрая дорога подмерзает", frost: "возможен гололёд (иней)" }, lvl: ["", "возможна", "высокая", "очень высокая"],
+    warn: "🧊 Гололёд на дорогах", line: (p, l, k, f, t) => `• ${p}: опасность ${l} – ${k}, ${f}–${t}`, todo: "Автобус/авто: больше времени на дорогу, осторожно на остановках и ступенях, обувь с протектором. Задержки – это нормально.", brief: (l, k, f, t) => `🧊 Гололёд: опасность ${l} – ${k} (${f}–${t}).` },
+  de: { l: "de", kind: { frz: "Eisregen", rainFrz: "Regen bei Frost – Glatteis", snow: "Schnee / Schneematsch", wetFrz: "überfrierende Nässe", frost: "Reifglätte möglich" }, lvl: ["", "möglich", "hoch", "sehr hoch"],
+    warn: "🧊 Glätte auf den Straßen", line: (p, l, k, f, t) => `• ${p}: Gefahr ${l} – ${k}, ${f}–${t}`, todo: "Bus/Auto: mehr Zeit einplanen, Vorsicht an Haltestellen und Stufen, Schuhe mit Profil. Verspätungen sind normal.", brief: (l, k, f, t) => `🧊 Glätte: Gefahr ${l} – ${k} (${f}–${t}).` },
+};
+for (const l of Object.keys(WX_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].wx = WX_TEXT[l];
+const WX_NAME = { uk: { zhytomyr: "Житомир", khmelnytskyi: "Хмельницький" }, ru: { zhytomyr: "Житомир", khmelnytskyi: "Хмельницкий" }, de: { zhytomyr: "Schytomyr", khmelnytskyi: "Chmelnyzkyj" } };
+const wxPlaceName = (l, k, P) => k === "pos" ? P.name : (TRIP_TEXT[l] || TRIP_TEXT.uk).place[k] || WX_NAME[l][k] || k;
+// während der Reise: Warnung, wenn irgendwo auf der Strecke Glätte „hoch“ droht; je Tag einmal, erneut nur bei höherer Stufe
+async function wxAlert(env, wx) {
+  if (!wx || !env.TG_TOKEN) return;
+  const pos = await kv(env).get("trip_pos", "json").catch(() => null);
+  if (!tripOn(Date.now(), pos)) return;
+  const bad = Object.entries(wx.places).filter(([, p]) => p.lvl >= 2);
+  if (!bad.length) return;
+  const max = Math.max(...bad.map(([, p]) => p.lvl)), day = kyivDay(Date.now());
+  const prev = (await kv(env).get("wx_sent", "json").catch(() => null)) || {};
+  if (prev.day === day && prev.lvl >= max) return;
+  await kv(env).put("wx_sent", JSON.stringify({ day, lvl: max }));
+  await tgBroadcast(env, (T) => {
+    const W = T.wx || WX_TEXT.uk, l = W.l;
+    return [W.warn, ...bad.map(([k, p]) => W.line(wxPlaceName(l, k, p), W.lvl[p.lvl], W.kind[p.kind], kyivTime(new Date(p.from).toISOString()), kyivTime(new Date(p.to + 3600e3).toISOString()))), "", W.todo, `${T.app}: ${SITE}`].join("\n");
+  });
+}
 // Warnung bei Stufe 4/5: nur wenn die Stufe steigt, höchstens alle 12 Std. auf derselben Stufe
 // Liste der angemeldeten Chats als ein Eintrag (spart Auflisten und Lesen bei jeder Nachricht)
 async function tgChats(env) {
@@ -1522,8 +1614,18 @@ async function tgBriefing(env, th, hist, kind, st) {
   const dt = (iso) => kyivDay(Date.parse(iso)).slice(8, 10) + "." + kyivDay(Date.parse(iso)).slice(5, 7) + " " + kyivTime(iso);
   let pow = null;
   try { const n = await kv(env).get("news_uk", "json"); pow = n && n.power; } catch (e) {}
+  let wxP = null; // Glätte: Tschernihiw, während der Reise der schlimmste Ort der Strecke
+  try {
+    const wx = await kv(env).get("wx", "json");
+    if (wx && now - wx.at < 3 * 3600e3) {
+      const tp = await kv(env).get("trip_pos", "json").catch(() => null);
+      const E = Object.entries(wx.places).filter(([k]) => tripOn(now, tp) || k === "chernihiv_city").sort((a, b) => b[1].lvl - a[1].lvl);
+      if (E.length && E[0][1].lvl >= 1) wxP = E[0];
+    }
+  } catch (e) {}
   await tgBroadcast(env, (T) => {
-    const B = T.brief;
+    const B = T.brief, W = T.wx || WX_TEXT.uk;
+    const wxL = wxP ? W.brief(W.lvl[wxP[1].lvl], W.kind[wxP[1].kind], kyivTime(new Date(wxP[1].from).toISOString()), kyivTime(new Date(wxP[1].to + 3600e3).toISOString())).replace(/^🧊 ([^:]+):/, (m, a) => wxP[0] === "chernihiv_city" ? m : `🧊 ${a}, ${wxPlaceName(W.l, wxP[0], wxP[1])}:`) : "";
     const lv = B.lvl(th.level, T.lvl[th.level]) + (prev && prev.level !== th.level ? " " + B.prev(prev.level) : "");
     const fc = o.attack !== null && o.attack !== undefined ? B.attack[o.attack] : "";
     const fcSrc = o.attack >= 1 ? (newItems.length ? `${B.fcNew}, ${dt(newItems[0].at)}: «${(newItems[0].k || newItems[0].x).slice(0, 220)}»` : items.length ? B.fcOld(dt(items[0].at)) : "") : "";
@@ -1537,7 +1639,7 @@ async function tgBriefing(env, th, hist, kind, st) {
       night && (night[0] || night[1]) ? B.nat(night[0], night[1]) : "", "",
       fc, fcSrc,
       al ? B.alarm(kind === "eve" ? 12 : 6, al.pct, al.days) : "",
-      o.hitRisk ? B.hit[o.hitRisk.k] : "", powL,
+      o.hitRisk ? B.hit[o.hitRisk.k] : "", powL, wxL,
       th.level >= 3 ? B.advice : "", `${T.app}: ${SITE}`].filter((x, i, a) => x || (x === "" && a[i - 1])).join("\n").replace(/\n{3,}/g, "\n\n");
   });
   await kv(env).put("brief_last", JSON.stringify({ at: now, level: th.level, attack: o.attack })).catch(() => {});
@@ -1872,7 +1974,8 @@ export default {
     const updated = new Date().toISOString().replace(/\.\d+Z$/, "Z");
     const tp = kv(env) ? await kv(env).get("trip_pos", "json").catch(() => null) : null;
     delete areas._states;
-    return json({ updated, source, areas, nation, map, last24h: hist, alarms24: spans, threat, trip: tripOn(Date.now(), tp) });
+    const wx = kv(env) ? await kv(env).get("wx", "json").catch(() => null) : null;
+    return json({ updated, source, areas, nation, map, last24h: hist, alarms24: spans, threat, trip: tripOn(Date.now(), tp), wx });
   },
 
   async scheduled(event, env, ctx) {
@@ -1896,6 +1999,8 @@ export default {
         await kv(env).delete("trip_pos"); await kv(env).delete("trip_st"); await kv(env).put("tripReset1", "1");
       }
       await tripTick(env, areas, st).catch(() => {});
+      const wx = await refreshWx(env).catch(() => null); // Straßenglätte
+      await wxAlert(env, wx).catch(() => {});
       if (th) await airDigest(env, st, th.air).catch(() => {});
       // News vorbereiten: jede Minute eine Sprache, also jede Sprache alle 2 Min. frisch
       ctx.waitUntil(refreshNews(env, new Date().getUTCMinutes() % 2 ? "de" : "uk").catch(() => {}));

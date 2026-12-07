@@ -522,6 +522,11 @@ nav.tabs a[aria-current="page"]{color:var(--olive)}
     <div class="list" id="tpList"></div>
     <p class="small muted" id="tpNote"></p>
   </div>
+  <div class="card" id="wxCard" hidden>
+    <h3 id="wxT"></h3>
+    <div class="list" id="wxList"></div>
+    <p class="small muted" id="wxNote"></p>
+  </div>
   <div class="card stripe bad">
     <h3 id="taT"></h3>
     <div class="list" id="taList"></div>
@@ -1507,7 +1512,30 @@ const TRAVEL_TX={
   ckT:"Перед выездом",ck:["Паспорт и удостоверение","Наличные (гривны и евро) и банковская карта","Телефон и павербанк заряжены, кабель","Лекарства на несколько дней","Вода и немного еды","Тёплая одежда, шапка, перчатки","Фонарик","Фото документов в телефоне","Telegram-бот работает, звук включён"],
   bdT:"Дальше и граница",bd:"Маршрут от Каменца-Подольского пока не определён. На каждой остановке вписать город вверху. Очереди на границе: <a href=\"https://dpsu.gov.ua/\" target=\"_blank\" rel=\"noopener\">dpsu.gov.ua</a> (Украина) · <a href=\"https://granica.gov.pl/\" target=\"_blank\" rel=\"noopener\">granica.gov.pl</a> (Польша). После границы нажать «Пересекла границу» — тогда предупреждения для дороги выключатся."},
 };
+const WX_UI={
+ de:{t:"🧊 Straßenglätte, nächste 24 Std.",none:"keine Glätte erwartet",lvl:["","Glätte möglich","Glätte: Gefahr hoch","Glätte: Gefahr sehr hoch"],kind:{frz:"Eisregen",rainFrz:"Regen bei Frost – Glatteis",snow:"Schnee / Schneematsch",wetFrz:"überfrierende Nässe",frost:"Reifglätte"},tmp:"{a} bis {b} °C",
+  name:{chernihiv_city:"Tschernihiw",kyiv:"Kyjiw",zhytomyr:"Schytomyr",khmelnytskyi:"Chmelnyzkyj",kamianets:"Kamjanez-Podilskyj"},
+  note:"Wettermodell (Open-Meteo / MET Norway), alle 30 Min. neu. Der Straßenzustand vor Ort kann abweichen. Bei hoher Gefahr: mehr Zeit einplanen, Vorsicht an Haltestellen und Stufen, Verspätungen sind normal."},
+ uk:{t:"🧊 Ожеледиця, наступні 24 год.",none:"ожеледиці не очікується",lvl:["","можлива ожеледиця","ожеледиця: висока небезпека","ожеледиця: дуже висока небезпека"],kind:{frz:"крижаний дощ",rainFrz:"дощ при морозі",snow:"сніг / сніжна каша",wetFrz:"мокра дорога замерзає",frost:"іній"},tmp:"від {a} до {b} °C",
+  name:{chernihiv_city:"Чернігів",kyiv:"Київ",zhytomyr:"Житомир",khmelnytskyi:"Хмельницький",kamianets:"Кам'янець-Подільський"},
+  note:"Прогноз погоди (Open-Meteo / MET Norway), оновлення кожні 30 хв. Реальний стан доріг може відрізнятися. При високій небезпеці: більше часу на дорогу, обережно на зупинках і сходах, затримки – нормально."},
+ ru:{t:"🧊 Гололёд, ближайшие 24 ч.",none:"гололёда не ожидается",lvl:["","возможен гололёд","гололёд: высокая опасность","гололёд: очень высокая опасность"],kind:{frz:"ледяной дождь",rainFrz:"дождь при морозе",snow:"снег / снежная каша",wetFrz:"мокрая дорога подмерзает",frost:"иней"},tmp:"от {a} до {b} °C",
+  name:{chernihiv_city:"Чернигов",kyiv:"Киев",zhytomyr:"Житомир",khmelnytskyi:"Хмельницкий",kamianets:"Каменец-Подольский"},
+  note:"Прогноз погоды (Open-Meteo / MET Norway), обновление каждые 30 мин. Реальное состояние дорог может отличаться. При высокой опасности: больше времени на дорогу, осторожно на остановках и ступенях, задержки – это нормально."},
+};
+function renderWx(){
+  const c=$("wxCard");if(!c)return;const WX=LIVE&&LIVE.wx;
+  if(!WX||!WX.places||Date.now()-WX.at>3*3600e3){c.hidden=true;return}
+  const U=WX_UI[lang]||WX_UI.uk,cl=["ok","warn","bad","bad"];
+  c.hidden=false;$("wxT").textContent=U.t;$("wxNote").textContent=U.note;
+  $("wxList").innerHTML=Object.entries(WX.places).map(([k,p])=>{
+    const nm=k==="pos"?"📍 "+(p.name||""):U.name[k]||k;
+    const what=p.lvl?U.lvl[p.lvl]+" – "+(U.kind[p.kind]||"")+", "+localTime(new Date(p.from).toISOString())+"–"+localTime(new Date(p.to+3600e3).toISOString()):U.none;
+    const tmp=p.tmin!==null&&p.tmin!==undefined?fmt(U.tmp,{a:num(p.tmin),b:num(p.tmax)}):"";
+    return `<div class="row"><span class="dot ${cl[p.lvl]||""}"></span><div class="grow"><div class="name">${escH(nm)}</div><div class="sub">${escH(what)}</div></div><div class="right">${tmp}</div></div>`}).join("");
+}
 function renderTravel(){
+  try{renderWx()}catch(e){}
   if(!$("tpList"))return;const X=TRAVEL_TX[lang]||TRAVEL_TX.uk,A=(LIVE&&LIVE.areas)||{};
   $("tpT").textContent=X.tpT;$("tpNote").textContent=X.tpNote;
   const row=(name,a)=>{const s=a?stOf(a):null;return `<div class="row"><span class="dot ${s?stCls(s):""}"></span><div class="grow"><div class="name">${escH(name)}</div><div class="sub">${s?stTxt(s):"…"}</div></div><div class="right">${a&&a.since&&s!=="clear"?t("since")+" "+localTime(a.since):""}</div></div>`};
