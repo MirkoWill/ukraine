@@ -1372,7 +1372,7 @@ async function tripReport(env, b) {
   const log = ((prev && prev.log) || []).concat([{ at: now, cp: pos.cp || null, city: pos.city || pos.place || null }]).slice(-20);
   await kv(env).put("trip_pos", JSON.stringify({ ...pos, log }));
   const test = now < TRIP.from, time = kyivTime(new Date(now).toISOString());
-  const leg = pos.done ? null : await legInfo(env, pos.cp || (prev && prev.cp) || "start").catch(() => null);
+  const leg = pos.done ? null : await legInfo(env, effCp(now >= TRIP.from ? { ...pos, log } : null)).catch(() => null);
   await tgBroadcast(env, (T) => {
     const X = T.tripCp || TRIP_CP_TEXT.uk;
     const what = pos.cp ? X[pos.cp] : X.now.replace("{c}", pos.city || pos.place || "?");
@@ -1392,17 +1392,17 @@ const LEG_RE = { chernihiv_city: /Чернігів|Чернигов/i, kyivobl: 
 const LEG_WX = { chernihiv_city: "chernihiv_city", kyivobl: "kyiv", kyiv: "kyiv", zhytomyr: "zhytomyr", khmelnytskyi: "khmelnytskyi", kamianets: "kamianets" };
 const LEG_TEXT = {
   uk: { name: { chernihiv_city: "Чернігів", kyivobl: "Київщина", kyiv: "Київ", zhytomyr: "Житомирщина", khmelnytskyi: "Хмельниччина", kamianets: "Кам'янець-Подільський", ternopil: "Тернопільщина", lviv: "Львівщина" },
-    t: "🧭 Наступний відрізок:", al: (n, s) => `🔴 Тривога: ${n}${s ? ` (з ${s})` : ""}`, noAl: "🟢 Тривог на маршруті зараз немає", part: (n) => `🟠 Тривога в частині: ${n}`,
+    t: "🧭 Наступний відрізок:", here: "📍 Зараз тут:", al: (n, s) => `🔴 Тривога: ${n}${s ? ` (з ${s})` : ""}`, noAl: "🟢 Тривог на маршруті зараз немає", part: (n) => `🟠 Тривога в частині: ${n}`,
     air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Загроз з неба на маршрут за останню годину не повідомлялося.", wx: (n, l, k) => `🧊 ${n}: ожеледиця – ${l}, ${k}`,
     upd: (t) => `🧭 Дорога · оновлення ${t}`, last: (w, t) => `Останнє повідомлення: ${w} (${t})`, none: "Етапів ще не повідомлено.",
     todo: "Під час тривоги на вокзалі чи зупинці: в укриття, підземний перехід або метро; в автобусі – слухати водія. Не чекати надворі." },
   ru: { name: { chernihiv_city: "Чернигов", kyivobl: "Киевщина", kyiv: "Киев", zhytomyr: "Житомирщина", khmelnytskyi: "Хмельнитчина", kamianets: "Каменец-Подольский", ternopil: "Тернопольщина", lviv: "Львовщина" },
-    t: "🧭 Следующий отрезок:", al: (n, s) => `🔴 Тревога: ${n}${s ? ` (с ${s})` : ""}`, noAl: "🟢 Тревог на маршруте сейчас нет", part: (n) => `🟠 Тревога в части: ${n}`,
+    t: "🧭 Следующий отрезок:", here: "📍 Сейчас здесь:", al: (n, s) => `🔴 Тревога: ${n}${s ? ` (с ${s})` : ""}`, noAl: "🟢 Тревог на маршруте сейчас нет", part: (n) => `🟠 Тревога в части: ${n}`,
     air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Угроз с неба на маршрут за последний час не сообщалось.", wx: (n, l, k) => `🧊 ${n}: гололёд – ${l}, ${k}`,
     upd: (t) => `🧭 Поездка · обновление ${t}`, last: (w, t) => `Последнее сообщение: ${w} (${t})`, none: "Этапов ещё не сообщено.",
     todo: "При тревоге на вокзале или остановке: в укрытие, подземный переход или метро; в автобусе – слушать водителя. Не ждать на улице." },
   de: { name: { chernihiv_city: "Tschernihiw", kyivobl: "Oblast Kyjiw", kyiv: "Kyjiw", zhytomyr: "Oblast Schytomyr", khmelnytskyi: "Oblast Chmelnyzkyj", kamianets: "Kamjanez-Podilskyj", ternopil: "Oblast Ternopil", lviv: "Oblast Lwiw" },
-    t: "🧭 Nächster Abschnitt:", al: (n, s) => `🔴 Alarm: ${n}${s ? ` (seit ${s})` : ""}`, noAl: "🟢 Zurzeit kein Alarm auf der Strecke", part: (n) => `🟠 Alarm in Teilen: ${n}`,
+    t: "🧭 Nächster Abschnitt:", here: "📍 Aktueller Ort:", al: (n, s) => `🔴 Alarm: ${n}${s ? ` (seit ${s})` : ""}`, noAl: "🟢 Zurzeit kein Alarm auf der Strecke", part: (n) => `🟠 Alarm in Teilen: ${n}`,
     air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Keine Luftbedrohung für die Strecke in der letzten Stunde gemeldet.", wx: (n, l, k) => `🧊 ${n}: Glätte – ${l}, ${k}`,
     upd: (t) => `🧭 Reise · Update ${t}`, last: (w, t) => `Letzte Meldung: ${w} (${t})`, none: "Noch keine Etappe gemeldet.",
     todo: "Bei Alarm am Busbahnhof oder an der Haltestelle: in einen Schutzraum, eine Unterführung oder die Metro; im Bus den Anweisungen des Fahrers folgen. Nicht draußen warten." },
@@ -1418,7 +1418,7 @@ async function legInfo(env, cp) {
   return (l) => {
     const L = LEG_TEXT[l] || LEG_TEXT.uk, W = WX_TEXT[l] || WX_TEXT.uk;
     const on = keys.filter((k) => areas[k] && areas[k].status === "alert"), part = keys.filter((k) => areas[k] && areas[k].status === "partial");
-    const lines = [L.t + " " + keys.map((k) => L.name[k]).join(" → ")];
+    const lines = [(cp === "kyivArr" || cp === "kamArr" ? L.here : L.t) + " " + keys.map((k) => L.name[k]).join(" → ")];
     if (on.length) for (const k of on) lines.push(L.al(L.name[k], areas[k].since ? kyivTime(areas[k].since) : ""));
     if (part.length) lines.push(L.part(part.map((k) => L.name[k]).join(", ")));
     if (!on.length && !part.length && keys.some((k) => areas[k])) lines.push(L.noAl); // ohne Daten nichts behaupten
@@ -1432,6 +1432,18 @@ async function legInfo(env, cp) {
     if (on.length) lines.push(L.todo);
     return lines.join("\n");
   };
+}
+// Etappe, auf die sich die Lage bezieht: letzte Etappen-Taste, ergänzt durch eine gemeldete Stadt (z. B. „Київ“ = in Kiew angekommen)
+const CP_ORDER = ["dep", "kyivArr", "kyivDep", "kamArr", "kamDep", "border", "home"];
+function effCp(real) {
+  if (!real) return "start";
+  const cps = (real.log || []).filter((x) => x.cp && x.at >= TRIP.from);
+  let cp = real.cp || (cps.length ? cps[cps.length - 1].cp : null);
+  const idx = (c) => (c ? CP_ORDER.indexOf(c) : -1);
+  const where = `${real.city || ""} ${real.place || ""}`;
+  if (!real.cp && real.stateId === "31" && idx(cp) < idx("kyivArr")) cp = "kyivArr";
+  if (!real.cp && /Кам['’ʼ`]?ян|Камен|Kamjan|Kamian/i.test(where) && idx(cp) < idx("kamArr")) cp = "kamArr";
+  return cp || "start";
 }
 // Wo ist Tetiana gerade? → nur für diese Region warnen. null = Reise nicht aktiv (normaler Tschernihiw-Betrieb)
 const STATE_KEY = { "31": "kyiv", "25": "chernihiv_obl" };
@@ -1461,7 +1473,7 @@ async function tripUpdate(env) {
   if ((await kv(env).get("trip_upd")) === slot) return;
   await kv(env).put("trip_upd", slot);
   const real = pos && pos.at >= TRIP.from ? pos : null; // Tests vor dem Start nicht zeigen
-  const leg = await legInfo(env, (real && real.cp) || "start").catch(() => null);
+  const leg = await legInfo(env, effCp(real)).catch(() => null);
   await tgBroadcast(env, (T) => {
     const l = (T.wx && T.wx.l) || "uk", L = LEG_TEXT[l] || LEG_TEXT.uk, X = T.tripCp || TRIP_CP_TEXT.uk;
     const w = real ? (real.cp ? X[real.cp] : X.now.replace("{c}", real.city || real.place || "?")) + (real.cp && (real.city || real.place) ? ` – ${real.city || real.place}` : "") : "";
