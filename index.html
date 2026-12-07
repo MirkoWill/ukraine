@@ -527,6 +527,12 @@ nav.tabs a[aria-current="page"]{color:var(--olive)}
     <div class="list" id="wxList"></div>
     <p class="small muted" id="wxNote"></p>
   </div>
+  <div class="card" id="rsCard">
+    <h3 id="rsT"></h3>
+    <div class="list" id="rsList"></div>
+    <p class="small" id="rsSum"></p>
+    <p class="small muted" id="rsNote"></p>
+  </div>
   <div class="card stripe bad">
     <h3 id="taT"></h3>
     <div class="list" id="taList"></div>
@@ -1543,6 +1549,28 @@ const WX_UI={
   name:{chernihiv_city:"Чернигов",kyiv:"Киев",zhytomyr:"Житомир",khmelnytskyi:"Хмельницкий",kamianets:"Каменец-Подольский"},
   note:"Прогноз погоды (Open-Meteo / MET Norway), обновление каждые 30 мин. Реальное состояние дорог может отличаться. При высокой опасности: больше времени на дорогу, осторожно на остановках и ступенях, задержки – это нормально."},
 };
+// Alarm-Statistik der Strecke Kiew → Kamjanez, 2.11.–7.12.2026 (offizieller Alarm-Datensatz, Bezirke an der Strecke)
+// [Schlüssel, Alarme, Std./Tag, % 13–22 Uhr, davon rot]
+const ROUTE_STATS=[["kyiv",219,4.5,18,37],["bucha",252,8.9,42,38],["zhyt",197,5.1,22,34],["berd",128,2.9,11,36],["khm",118,2.4,9,5],["kam",82,1.7,7,5]];
+const RS_TX={
+ de:{t:"📊 Alarm auf der Strecke, letzte 5 Wochen",name:{kyiv:"Kyjiw Stadt",bucha:"Bezirk Butscha (Oblast Kyjiw)",zhyt:"Bezirk Schytomyr",berd:"Bezirk Berdytschiw",khm:"Bezirk Chmelnyzkyj",kam:"Bezirk Kamjanez-Podilskyj"},
+  row:"{n} Alarme · Ø {h} Std./Tag · {r} rot (Raketen)",pct:"{p} %",
+  sum:"Prozent = Anteil der Zeit von 13 bis 22 Uhr unter Alarm. Nachgerechnet für eine Abfahrt um 13:30 in Kiew (Ankunft ca. 21:30): an 30 von 35 Tagen mindestens ein Alarm unterwegs, im Schnitt 16 % der Fahrzeit (gut 1 Std.), am schlimmsten Tag 57 %. Um Kiew am meisten, nach Westen deutlich ruhiger.",
+  note:"Zeitraum 2.11.–7.12.2026, offizielle Alarmdaten. Alarm heißt: in der Gegend ist etwas in der Luft – nicht, dass die Straße beschossen wird. Busse fahren bei Alarm normal weiter. Wichtig sind rote Alarme (Raketen) und Explosionen in der Nähe."},
+ uk:{t:"📊 Тривоги на маршруті, останні 5 тижнів",name:{kyiv:"м. Київ",bucha:"Бучанський район (Київщина)",zhyt:"Житомирський район",berd:"Бердичівський район",khm:"Хмельницький район",kam:"Кам'янець-Подільський район"},
+  row:"{n} тривог · ⌀ {h} год./день · {r} червоних (ракети)",pct:"{p} %",
+  sum:"Відсоток = частка часу з 13 до 22 години під тривогою. Розрахунок для виїзду о 13:30 з Києва (прибуття ~21:30): у 30 з 35 днів хоча б одна тривога в дорозі, у середньому 16 % часу в дорозі (трохи більше 1 год.), у найгірший день 57 %. Найбільше біля Києва, на захід значно спокійніше.",
+  note:"Період 2.11.–7.12.2026, офіційні дані тривог. Тривога означає: в районі щось у повітрі – а не те, що дорогу обстрілюють. Автобуси під час тривоги зазвичай їдуть далі. Важливі червоні тривоги (ракети) і вибухи поблизу."},
+ ru:{t:"📊 Тревоги на маршруте, последние 5 недель",name:{kyiv:"г. Киев",bucha:"Бучанский район (Киевщина)",zhyt:"Житомирский район",berd:"Бердичевский район",khm:"Хмельницкий район",kam:"Каменец-Подольский район"},
+  row:"{n} тревог · ⌀ {h} ч./день · {r} красных (ракеты)",pct:"{p} %",
+  sum:"Процент = доля времени с 13 до 22 часов под тревогой. Расчёт для выезда в 13:30 из Киева (прибытие ~21:30): в 30 из 35 дней хотя бы одна тревога в пути, в среднем 16 % времени в пути (чуть больше 1 ч.), в худший день 57 %. Больше всего у Киева, на запад заметно спокойнее.",
+  note:"Период 2.11.–7.12.2026, официальные данные тревог. Тревога означает: в районе что-то в воздухе – а не то, что дорогу обстреливают. Автобусы при тревоге обычно едут дальше. Важны красные тревоги (ракеты) и взрывы поблизости."},
+};
+function renderRouteStats(){
+  if(!$("rsList"))return;const X=RS_TX[lang]||RS_TX.uk;
+  $("rsT").textContent=X.t;$("rsSum").textContent=X.sum;$("rsNote").textContent=X.note;
+  $("rsList").innerHTML=ROUTE_STATS.map(([k,n,h,p,r])=>`<div class="row"><span class="dot ${p>=30?"bad":p>=15?"warn":"ok"}"></span><div class="grow"><div class="name">${X.name[k]}</div><div class="sub">${fmt(X.row,{n,h:num(h),r})}</div></div><div class="right">${fmt(X.pct,{p})}</div></div>`).join("");
+}
 function renderWx(){
   const c=$("wxCard");if(!c)return;const WX=LIVE&&LIVE.wx;
   if(!WX||!WX.places||Date.now()-WX.at>3*3600e3){c.hidden=true;return}
@@ -1556,6 +1584,7 @@ function renderWx(){
 }
 function renderTravel(){
   try{renderWx()}catch(e){}
+  try{renderRouteStats()}catch(e){}
   if(!$("tpList"))return;const X=TRAVEL_TX[lang]||TRAVEL_TX.uk,A=(LIVE&&LIVE.areas)||{};
   $("tpT").textContent=X.tpT;$("tpNote").textContent=X.tpNote;
   const row=(name,a)=>{const s=a?stOf(a):null;return `<div class="row"><span class="dot ${s?stCls(s):""}"></span><div class="grow"><div class="name">${escH(name)}</div><div class="sub">${s?stTxt(s):"…"}</div></div><div class="right">${a&&a.since&&s!=="clear"?t("since")+" "+localTime(a.since):""}</div></div>`};
