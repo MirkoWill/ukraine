@@ -1,4 +1,4 @@
-// Service Worker für „Sicher in Tschernihiw“:
+// Service Worker für „Reise nach Hause“:
 // 1. Push-Benachrichtigungen anzeigen. Die Push-Nachricht ist leer; den Inhalt (Alarm,
 //    Entwarnung, Tageszusammenfassung, Lebenszeichen) holt er beim Cloudflare Worker unter /event.
 // 2. Offline-Modus: Seite, Schriften, Symbole und Statistik werden gespeichert, dazu der
@@ -6,7 +6,7 @@
 
 const WORKER = "https://ukraine-alarm.plain-paper-0d28.workers.dev";
 const ICON = "icons/icon-192.png";
-const CACHE = "app-v8";
+const CACHE = "app-v9";
 const LIVE_CACHE = "live";
 const APP = [
   "./", "index.html", "manifest.webmanifest", "fonts/fonts.css", "data/stats.json", "data/ua-map.json",
