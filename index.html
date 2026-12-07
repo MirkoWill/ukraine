@@ -1419,6 +1419,25 @@ function renderCity(){
 // Alarmkarte: Umrisse aus data/ua-map.json (OpenStreetMap), Status je Oblast vom Server
 let UAMAP=null;
 fetch("data/ua-map.json").then(r=>r.json()).then(j=>{UAMAP=j;renderMap()}).catch(()=>{});
+// Reise auf der Karte: Route Kiew → Schytomyr → Chmelnyzkyj → Kamjanez, Ziel und zuletzt gemeldeter Standort
+const MAP_TRIP_TX={de:{kam:"Kamjanez (Ziel)",me:"Tetiana"},uk:{kam:"Кам'янець (мета)",me:"Тетяна"},ru:{kam:"Каменец (цель)",me:"Татьяна"}};
+function mapTrip(kx,ky,cx,cy){
+  if(Date.now()>=TRIP_END)return "";const P=TRIP_POS||{};
+  const real=P.at&&P.at>=TRIP_START?P:null,cps=((real&&real.log)||[]).map(x=>x.cp);
+  if(real&&(real.done||cps.includes("kamDep")))return "";
+  // Mercator aus den beiden bekannten Punkten (Kiew, Tschernihiw)
+  const m=l=>Math.log(Math.tan(Math.PI/4+l*Math.PI/360));
+  const sx=(cx-kx)/(31.294-30.523),sy=(cy-ky)/(m(51.494)-m(50.45));
+  const xy=(la,lo)=>[kx+(lo-30.523)*sx,ky+(m(la)-m(50.45))*sy];
+  const R=[[50.45,30.523],[50.254,28.658],[49.422,26.987],[48.678,26.585]].map(([a,b])=>xy(a,b));
+  const X=MAP_TRIP_TX[lang]||MAP_TRIP_TX.uk,A=(LIVE&&LIVE.areas&&LIVE.areas.kamianets)||{};
+  const [tx,ty]=R[3];
+  let g=`<polyline points="${R.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="#1d2230" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>`;
+  g+=`<circle cx="${tx}" cy="${ty}" r="6" fill="${A.status==="alert"?"#7d1610":"#fff"}" stroke="#1d2230" stroke-width="2"/><text x="${tx}" y="${ty+20}" text-anchor="middle" font-size="13" font-weight="700" fill="#1d2230" stroke="#fff" stroke-width="3" paint-order="stroke">${X.kam}</text>`;
+  if(real&&real.lat&&real.lon){const [px,py]=xy(+real.lat,+real.lon);
+    g+=`<circle cx="${px}" cy="${py}" r="6" fill="#2563eb" stroke="#fff" stroke-width="2"/><text x="${px+9}" y="${py+16}" font-size="12" font-weight="700" fill="#2563eb" stroke="#fff" stroke-width="3" paint-order="stroke">📍 ${X.me}</text>`}
+  return g;
+}
 function renderMap(){
   const M=LIVE&&LIVE.map;if(!UAMAP||!M){if($("mapCard"))$("mapCard").hidden=true;return}
   const col=s=>s==="full"?"#c8372d":s==="part"?"#eba49c":"#e9e6dc";
@@ -1428,6 +1447,7 @@ function renderMap(){
   const [kx,ky]=UAMAP.kyiv,[cx,cy]=UAMAP.chernihiv;
   g+=`<circle cx="${kx}" cy="${ky}" r="5" fill="${M["31"]?"#7d1610":"#fff"}" stroke="#1d2230" stroke-width="1.5"/><text x="${kx-8}" y="${ky+4}" text-anchor="end" font-size="13" font-weight="700" fill="#1d2230">${t("mapKyiv")}</text>`;
   g+=`<circle cx="${cx}" cy="${cy}" r="5" fill="#1d2230"/><text x="${cx+8}" y="${cy-6}" font-size="13" font-weight="700" fill="#1d2230">${t("mapChern")}</text>`;
+  try{g+=mapTrip(kx,ky,cx,cy)}catch(e){}
   $("uaMap").innerHTML=`<svg viewBox="0 0 ${UAMAP.w} ${UAMAP.h}" role="img" aria-label="${t("mapT")}">${g}</svg>`;
   const n=LIVE.nation;$("mapNote").textContent=(n?fmt(t("natRowSub"),{n:n.active,t:n.total})+" · ":"")+fmt(t("mapStand"),{s:localTime(LIVE.updated)});
   $("mapCard").hidden=false;
@@ -1445,7 +1465,7 @@ const TRIP_UI={
 let TRIP_POS=null,tripFetched=0;
 async function tripLoad(force){
   if(!alivePin())return;if(!force&&Date.now()-tripFetched<60e3)return;tripFetched=Date.now();
-  try{const r=await fetch(WORKER+"/trip?t="+Date.now(),{headers:{"x-token":alivePin()}});if(r.ok){TRIP_POS=await r.json();renderTrip();try{renderTravel()}catch(e){}}}catch(e){}
+  try{const r=await fetch(WORKER+"/trip?t="+Date.now(),{headers:{"x-token":alivePin()}});if(r.ok){TRIP_POS=await r.json();renderTrip();try{renderMap()}catch(e){}try{renderTravel()}catch(e){}}}catch(e){}
 }
 async function tripSend(body){
   const U=TRIP_UI[lang]||TRIP_UI.uk;
