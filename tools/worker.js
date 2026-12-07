@@ -1372,13 +1372,63 @@ async function tripReport(env, b) {
   const log = ((prev && prev.log) || []).concat([{ at: now, cp: pos.cp || null, city: pos.city || pos.place || null }]).slice(-20);
   await kv(env).put("trip_pos", JSON.stringify({ ...pos, log }));
   const test = now < TRIP.from, time = kyivTime(new Date(now).toISOString());
+  const leg = pos.done ? null : await legInfo(env, pos.cp || (prev && prev.cp) || "start").catch(() => null);
   await tgBroadcast(env, (T) => {
     const X = T.tripCp || TRIP_CP_TEXT.uk;
     const what = pos.cp ? X[pos.cp] : X.now.replace("{c}", pos.city || pos.place || "?");
     const where = pos.cp && (pos.city || pos.place) ? ` – ${pos.city || pos.place}` : !pos.cp && pos.place && pos.city && pos.place !== pos.city ? ` (${pos.place})` : "";
-    return [`${X.pre} · ${time}: ${what}${where}`, pos.state && !["25", "31"].includes(pos.stateId) ? X.obl.replace("{o}", pos.state) : "", pos.done ? X.end : "", test ? X.test : "", `${T.app}: ${SITE}`].filter(Boolean).join("\n");
+    return [`${X.pre} · ${time}: ${what}${where}`, pos.state && !["25", "31"].includes(pos.stateId) ? X.obl.replace("{o}", pos.state) : "", pos.done ? X.end : "", leg ? "\n" + leg((T.wx && T.wx.l) || "uk") : "", test ? X.test : "", `${T.app}: ${SITE}`].filter(Boolean).join("\n");
   });
   return { ...pos, log };
+}
+// Lage für die nächste Etappe – hängt an jeder Etappen-Meldung (Alarm, Luftlage, Glätte)
+const LEG = {
+  start: ["chernihiv_city", "kyivobl", "kyiv"], dep: ["kyivobl", "kyiv"], kyivArr: ["kyiv"],
+  kyivDep: ["kyivobl", "zhytomyr", "khmelnytskyi", "kamianets"], kamArr: ["kamianets"],
+  kamDep: ["kamianets", "khmelnytskyi", "ternopil", "lviv"],
+};
+const LEG_RE = { chernihiv_city: /Чернігів|Чернигов/i, kyivobl: /Київщин|Бровар|Бориспіл|Ірпін|Бучі|Фастів/i, kyiv: TRIP_RE.kyiv, zhytomyr: /Житомир/i,
+  khmelnytskyi: /Хмельни[цч]/i, kamianets: /Кам['’ʼ`]?янець|Поділл/i, ternopil: /Терноп/i, lviv: /Львів|Львов/i };
+const LEG_WX = { chernihiv_city: "chernihiv_city", kyivobl: "kyiv", kyiv: "kyiv", zhytomyr: "zhytomyr", khmelnytskyi: "khmelnytskyi", kamianets: "kamianets" };
+const LEG_TEXT = {
+  uk: { name: { chernihiv_city: "Чернігів", kyivobl: "Київщина", kyiv: "Київ", zhytomyr: "Житомирщина", khmelnytskyi: "Хмельниччина", kamianets: "Кам'янець-Подільський", ternopil: "Тернопільщина", lviv: "Львівщина" },
+    t: "🧭 Наступний відрізок:", al: (n, s) => `🔴 Тривога: ${n}${s ? ` (з ${s})` : ""}`, noAl: "🟢 Тривог на маршруті зараз немає", part: (n) => `🟠 Тривога в частині: ${n}`,
+    air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Загроз з неба на маршрут за останню годину не повідомлялося.", wx: (n, l, k) => `🧊 ${n}: ожеледиця – ${l}, ${k}`,
+    todo: "Під час тривоги на вокзалі чи зупинці: в укриття, підземний перехід або метро; в автобусі – слухати водія. Не чекати надворі." },
+  ru: { name: { chernihiv_city: "Чернигов", kyivobl: "Киевщина", kyiv: "Киев", zhytomyr: "Житомирщина", khmelnytskyi: "Хмельнитчина", kamianets: "Каменец-Подольский", ternopil: "Тернопольщина", lviv: "Львовщина" },
+    t: "🧭 Следующий отрезок:", al: (n, s) => `🔴 Тревога: ${n}${s ? ` (с ${s})` : ""}`, noAl: "🟢 Тревог на маршруте сейчас нет", part: (n) => `🟠 Тревога в части: ${n}`,
+    air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Угроз с неба на маршрут за последний час не сообщалось.", wx: (n, l, k) => `🧊 ${n}: гололёд – ${l}, ${k}`,
+    todo: "При тревоге на вокзале или остановке: в укрытие, подземный переход или метро; в автобусе – слушать водителя. Не ждать на улице." },
+  de: { name: { chernihiv_city: "Tschernihiw", kyivobl: "Oblast Kyjiw", kyiv: "Kyjiw", zhytomyr: "Oblast Schytomyr", khmelnytskyi: "Oblast Chmelnyzkyj", kamianets: "Kamjanez-Podilskyj", ternopil: "Oblast Ternopil", lviv: "Oblast Lwiw" },
+    t: "🧭 Nächster Abschnitt:", al: (n, s) => `🔴 Alarm: ${n}${s ? ` (seit ${s})` : ""}`, noAl: "🟢 Zurzeit kein Alarm auf der Strecke", part: (n) => `🟠 Alarm in Teilen: ${n}`,
+    air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Keine Luftbedrohung für die Strecke in der letzten Stunde gemeldet.", wx: (n, l, k) => `🧊 ${n}: Glätte – ${l}, ${k}`,
+    todo: "Bei Alarm am Busbahnhof oder an der Haltestelle: in einen Schutzraum, eine Unterführung oder die Metro; im Bus den Anweisungen des Fahrers folgen. Nicht draußen warten." },
+};
+async function legInfo(env, cp) {
+  const keys = LEG[cp || "start"];
+  if (!keys) return null;
+  let areas = {};
+  try { [areas] = await getAreas(); } catch (e) {}
+  const st = await kv(env).get("threat3", "json").catch(() => null), wx = await kv(env).get("wx", "json").catch(() => null);
+  const now = Date.now();
+  const air = ((st && st.air) || []).filter((a) => now - (a.s || a.t) < 3600e3 && a.ph !== "end" && keys.some((k) => LEG_RE[k] && LEG_RE[k].test(a.x || ""))).slice(-2);
+  return (l) => {
+    const L = LEG_TEXT[l] || LEG_TEXT.uk, W = WX_TEXT[l] || WX_TEXT.uk;
+    const on = keys.filter((k) => areas[k] && areas[k].status === "alert"), part = keys.filter((k) => areas[k] && areas[k].status === "partial");
+    const lines = [L.t + " " + keys.map((k) => L.name[k]).join(" → ")];
+    if (on.length) for (const k of on) lines.push(L.al(L.name[k], areas[k].since ? kyivTime(areas[k].since) : ""));
+    if (part.length) lines.push(L.part(part.map((k) => L.name[k]).join(", ")));
+    if (!on.length && !part.length && keys.some((k) => areas[k])) lines.push(L.noAl); // ohne Daten nichts behaupten
+    lines.push(...(air.length ? air.map((a) => L.air(kyivTime(new Date(a.t).toISOString()), a.x.slice(0, 120))) : [L.noAir]));
+    const seen = new Set();
+    for (const k of keys) {
+      const w = wx && wx.places && wx.places[LEG_WX[k]];
+      if (!w || w.lvl < 2 || seen.has(LEG_WX[k])) continue; seen.add(LEG_WX[k]);
+      lines.push(L.wx(L.name[k], W.lvl[w.lvl], W.kind[w.kind]));
+    }
+    if (on.length) lines.push(L.todo);
+    return lines.join("\n");
+  };
 }
 // jede Minute während der Reise: Alarm/Entwarnung je Ort, Raketen Richtung Kiew/Chmelnyzkyj. KV nur bei Änderung.
 async function tripTick(env, areas, st) {
