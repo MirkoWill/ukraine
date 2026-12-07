@@ -1433,6 +1433,23 @@ async function legInfo(env, cp) {
     return lines.join("\n");
   };
 }
+// Wo ist Tetiana gerade? → nur für diese Region warnen. null = Reise nicht aktiv (normaler Tschernihiw-Betrieb)
+const STATE_KEY = { "31": "kyiv", "25": "chernihiv_obl" };
+function tripRegion(pos, now = Date.now()) {
+  if (!tripOn(now, pos)) return null;
+  const real = pos && pos.at >= TRIP.from ? pos : null;
+  if (!real) return { keys: ["chernihiv_city"], home: true }; // noch nicht abgefahren
+  if (real.stateId) { const k = STATE_KEY[real.stateId] || "st" + real.stateId; return { keys: [k], home: false, dyn: !STATE_KEY[real.stateId] }; }
+  const cps = (real.log || []).filter((x) => x.cp && x.at >= TRIP.from), last = real.cp ? { cp: real.cp, at: real.at } : cps[cps.length - 1];
+  if (!last) return { keys: ["chernihiv_city"], home: true };
+  const h = (now - last.at) / 3600e3;
+  const K = {
+    dep: ["kyivobl", "kyiv"], kyivArr: ["kyiv"],
+    kyivDep: h < 1.5 ? ["kyiv", "kyivobl"] : h < 4 ? ["zhytomyr"] : ["khmelnytskyi", "kamianets"], // geschätzt nach Fahrzeit
+    kamArr: ["kamianets"], kamDep: ["khmelnytskyi"],
+  }[last.cp];
+  return { keys: K || ["chernihiv_city"], home: !K };
+}
 // während der Reise alle 30 Min. ein Update in Telegram (07:00–23:30 Kyjiwer Zeit)
 async function tripUpdate(env) {
   if (!env.TG_TOKEN) return;
@@ -1455,26 +1472,28 @@ async function tripUpdate(env) {
 async function tripTick(env, areas, st) {
   const pos = await kv(env).get("trip_pos", "json");
   if (!tripOn(Date.now(), pos) || !env.TG_TOKEN) return;
-  // aktueller Ort aus der App: Alarm der ganzen Oblast oder von Teilen davon (außer Tschernihiw/Kiew, die laufen ohnehin)
-  const keys = [...TRIP_KEYS], dynName = pos ? [pos.city || pos.place, pos.state].filter(Boolean).join(", ") : "";
-  const dyn = pos && pos.stateId && !["25", "31"].includes(pos.stateId) && areas._states && areas._states[pos.stateId];
-  if (dyn) { areas = { ...areas, ["st" + pos.stateId]: { status: dyn.status === "clear" ? "clear" : "alert", since: null } }; keys.push("st" + pos.stateId); }
+  // nur die Region, in der sie gerade ist (Meldung, sonst geschätzt aus Etappe und Fahrzeit)
+  const R = tripRegion(pos), keys = R ? R.keys : [], dynName = pos ? [pos.city || pos.place, pos.state].filter(Boolean).join(", ") : "";
+  const dyn = R && R.dyn && areas._states && areas._states[pos.stateId];
+  if (dyn) areas = { ...areas, ["st" + pos.stateId]: { status: dyn.status === "clear" ? "clear" : "alert", since: null } };
   const prev = (await kv(env).get("trip_st", "json")) || { s: {}, air: Date.now() - 10 * 60e3, msl: {} };
-  const next = { s: { ...prev.s }, air: prev.air, msl: { ...(prev.msl || {}) } };
+  const next = { s: {}, air: prev.air, msl: { ...(prev.msl || {}) } };
+  for (const k of keys) if (prev.s[k] !== undefined) next.s[k] = prev.s[k]; // verlassene Regionen vergessen
+  const nm = (T, k) => (T.place && T.place[k]) || (LEG_TEXT[T === TRIP_TEXT.de ? "de" : T === TRIP_TEXT.ru ? "ru" : "uk"].name[k]) || dynName;
   const msgs = [];
   for (const k of keys) {
     const a = areas[k]; if (!a) continue;
     const on = a.status === "alert";
-    if (prev.s[k] === undefined) { next.s[k] = on; if (on) msgs.push((T) => [T.on(T.place[k] || dynName, kyivTime(a.since || new Date().toISOString())), T.todo].join("\n")); continue; }
-    if (on !== prev.s[k]) { next.s[k] = on; msgs.push(on ? (T) => [T.on(T.place[k] || dynName, kyivTime(a.since || new Date().toISOString())), T.todo].join("\n") : (T) => T.off(T.place[k] || dynName, kyivTime(new Date().toISOString()))); }
+    if (prev.s[k] === undefined) { next.s[k] = on; if (on) msgs.push((T) => [T.on(nm(T, k), kyivTime(a.since || new Date().toISOString())), T.todo].join("\n")); continue; }
+    if (on !== prev.s[k]) { next.s[k] = on; msgs.push(on ? (T) => [T.on(nm(T, k), kyivTime(a.since || new Date().toISOString())), T.todo].join("\n") : (T) => T.off(nm(T, k), kyivTime(new Date().toISOString()))); }
   }
   const fresh = ((st && st.air) || []).filter((x) => (x.s || x.t) > prev.air && x.ph && x.ph !== "end" && x.ph !== "bombers");
   for (const x of fresh) {
     next.air = Math.max(next.air, x.s || x.t);
-    for (const k of Object.keys(TRIP_RE)) {
-      if (!TRIP_RE[k].test(x.x || "") || Date.now() - (next.msl[k] || 0) < 15 * 60e3) continue; // höchstens alle 15 Min. je Ort
+    for (const k of keys) {
+      if (!LEG_RE[k] || !LEG_RE[k].test(x.x || "") || Date.now() - (next.msl[k] || 0) < 15 * 60e3) continue; // höchstens alle 15 Min. je Ort
       next.msl[k] = Date.now();
-      msgs.push((T) => [T.msl(T.place[k]), `«${x.x}»`, T.mslTodo].join("\n"));
+      msgs.push((T) => [T.msl(nm(T, k)), `«${x.x}»`, T.mslTodo].join("\n"));
     }
   }
   if (JSON.stringify(next) === JSON.stringify(prev)) return;
@@ -2054,7 +2073,9 @@ export default {
     try { [areas] = await getAreas(); } catch (e) { if (kv(env)) await watchdog(env, null, false).catch(() => {}); return; }
     const transition = await record(env, areas.chernihiv_city);
     if (!kv(env)) return;
-    if (transition) {
+    // Reise: ist Tetiana aus Tschernihiw weg, keine Tschernihiw-Warnungen (nur noch ihre Region, siehe tripTick)
+    const tRegion = tripRegion(await kv(env).get("trip_pos", "json").catch(() => null)), away = !!(tRegion && !tRegion.home);
+    if (transition && !away) {
       await kv(env).put("event", JSON.stringify({ kind: transition, at: new Date().toISOString(), scope: areas.chernihiv_city.scope || null }));
       await pushAll(env);
     }
@@ -2064,7 +2085,7 @@ export default {
       const hh = await readHist(env);
       const th = assessThreat(st, last24(hh), areas._nation || null, hh);
       // Jeder Schritt einzeln abgesichert: ein Fehler darf die Lage-Meldungen nicht verhindern
-      if (th && th.ready) await threatAlert(env, th, st).catch(() => {});
+      if (th && th.ready && !away) await threatAlert(env, th, st).catch(() => {});
       await watchdog(env, st, true).catch(() => {});
       if (!(await kv(env).get("tripReset1"))) { // Tests vom 6.12. zurücksetzen (einmalig)
         await kv(env).delete("trip_pos"); await kv(env).delete("trip_st"); await kv(env).put("tripReset1", "1");
@@ -2073,7 +2094,7 @@ export default {
       const wx = await refreshWx(env).catch(() => null); // Straßenglätte
       await tripUpdate(env).catch(() => {});
       await wxAlert(env, wx).catch(() => {});
-      if (th) await airDigest(env, st, th.air).catch(() => {});
+      if (th && !away) await airDigest(env, st, th.air).catch(() => {});
       // News vorbereiten: jede Minute eine Sprache, also jede Sprache alle 2 Min. frisch
       ctx.waitUntil(refreshNews(env, new Date().getUTCMinutes() % 2 ? "de" : "uk").catch(() => {}));
       if (th && th.ready && new Date().getUTCMinutes() < 5) await snapshot(env, th, areas._nation || null, areas.chernihiv_city.status === "alert");
