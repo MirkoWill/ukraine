@@ -1350,8 +1350,15 @@ async function stateFor(name) {
   const st = regions.states.find((x) => String(x.regionName || "").toLowerCase().replace(/[’ʼ`]/g, "'") === n);
   return st ? { id: String(st.regionId), name: st.regionName } : null;
 }
+const TRIP_RECENT = new Map(); // gegen schnell wiederholte Meldungen (mehrfach getippt), vor jedem KV-Zugriff
 async function tripReport(env, b) {
   const now = Date.now(), pos = { at: now };
+  const sig = [b && b.cp, b && b.city, b && b.lat !== undefined ? (+b.lat).toFixed(2) : "", b && b.lon !== undefined ? (+b.lon).toFixed(2) : ""].join("|");
+  if (now - (TRIP_RECENT.get(sig) || 0) < 3 * 60e3) return (await kv(env).get("trip_pos", "json")) || null;
+  TRIP_RECENT.set(sig, now);
+  const lastSig = await kv(env).get("trip_sig", "json").catch(() => null);
+  if (lastSig && lastSig.sig === sig && now - lastSig.at < 3 * 60e3) return (await kv(env).get("trip_pos", "json")) || null;
+  await kv(env).put("trip_sig", JSON.stringify({ sig, at: now }));
   if (b && TRIP_CP.includes(b.cp)) pos.cp = b.cp;
   if (b && typeof b.city === "string" && b.city.trim()) pos.city = b.city.trim().replace(/[<>]/g, "").slice(0, 60);
   const lat = b && +b.lat, lon = b && +b.lon;
@@ -1369,12 +1376,13 @@ async function tripReport(env, b) {
   } catch (e) {}
   if (pos.cp === "border" || pos.cp === "home" || (pos.country && pos.country !== "ua")) pos.done = true;
   const prev = (await kv(env).get("trip_pos", "json")) || null;
-  const log = ((prev && prev.log) || []).concat([{ at: now, cp: pos.cp || null, city: pos.city || pos.place || null }]).slice(-20);
+  // doppelt getippt (gleiche Etappe, Stadt oder GPS-Punkt innerhalb von 3 Min.): aktualisieren, aber nicht erneut senden
+  const near = prev && pos.lat !== undefined && prev.lat !== undefined && Math.abs(prev.lat - pos.lat) < 0.03 && Math.abs(prev.lon - pos.lon) < 0.03;
+  const dup = prev && now - prev.at < 3 * 60e3 && (prev.cp || null) === (pos.cp || null) && (near || (pos.lat === undefined && (prev.city || "") === (pos.city || "")));
+  const log = dup ? prev.log || [] : ((prev && prev.log) || []).concat([{ at: now, cp: pos.cp || null, city: pos.city || pos.place || null }]).slice(-20);
   await kv(env).put("trip_pos", JSON.stringify({ ...pos, log }));
   const test = now < TRIP.from, time = kyivTime(new Date(now).toISOString());
-  // doppelt getippt (gleiche Etappe, Stadt oder GPS-Punkt innerhalb von 3 Min.): speichern, aber nicht erneut senden
-  const near = prev && pos.lat !== undefined && prev.lat !== undefined && Math.abs(prev.lat - pos.lat) < 0.03 && Math.abs(prev.lon - pos.lon) < 0.03;
-  if (prev && now - prev.at < 3 * 60e3 && (prev.cp || null) === (pos.cp || null) && (near || (pos.lat === undefined && (prev.city || "") === (pos.city || "")))) return { ...pos, log };
+  if (dup) return { ...pos, log };
   // Standort (GPS oder Stadt): Karte + kurze Zeile, keine Abschnitts-Analyse
   if (!pos.cp) {
     let here = null;

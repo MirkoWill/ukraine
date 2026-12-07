@@ -344,6 +344,7 @@ nav.tabs a[aria-current="page"]{color:var(--olive)}
     <button class="btn" id="refresh" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span data-i="refresh">Aktualisieren</span></button>
   </div>
       <div class="nation high" id="staleBox" hidden><b data-i="staleT"></b><span id="staleText"></span></div>
+  <div class="card stripe" id="posCard" hidden><h3 id="posT"></h3><p id="posTxt" style="font-size:1.15rem;font-weight:700;margin:4px 0"></p><p class="small" id="posSub"></p><a class="btn" id="posMap" target="_blank" rel="noopener" hidden></a></div>
   <div class="card" id="tripCard" hidden>
     <h3 id="tripT"></h3>
     <p class="small" id="tripLast"></p>
@@ -1460,7 +1461,23 @@ async function tripSend(body){
   try{const r=await fetch(WORKER+"/trip",{method:"POST",headers:{"x-token":alivePin(),"content-type":"application/json"},body:JSON.stringify(body)});
     if(!r.ok)throw 0;TRIP_POS=await r.json();renderTrip();$("tripNote").textContent=U.sent;}catch(e){alert(U.err)}
 }
+const POS_TX={de:{t:"📍 Wo ist Tetiana?",at:"gemeldet um {h}",ago:"vor {m} Min.",km:"noch ca. {k} km bis Kamjanez-Podilskyj",map:"Auf der Karte öffnen",al:{clear:"🟢 dort kein Alarm",partial:"🟠 Alarm in Teilen der Oblast",alert:"🔴 dort Alarm"}},
+ uk:{t:"📍 Де Тетяна?",at:"повідомлено о {h}",ago:"{m} хв. тому",km:"ще приблизно {k} км до Кам’янця-Подільського",map:"Відкрити на карті",al:{clear:"🟢 там немає тривоги",partial:"🟠 тривога в частині області",alert:"🔴 там тривога"}},
+ ru:{t:"📍 Где Татьяна?",at:"сообщено в {h}",ago:"{m} мин. назад",km:"ещё примерно {k} км до Каменца-Подольского",map:"Открыть на карте",al:{clear:"🟢 там нет тревоги",partial:"🟠 тревога в части области",alert:"🔴 там тревога"}}};
+function renderPos(){
+  const c=$("posCard");if(!c)return;const P=TRIP_POS||{},X=POS_TX[lang]||POS_TX.uk;
+  const real=P.at&&P.at>=TRIP_START&&!P.done&&(P.place||P.city||P.lat);
+  c.hidden=!real;if(!real)return;
+  $("posT").textContent=X.t;
+  $("posTxt").textContent=[P.city&&P.place&&P.city!==P.place?P.city+" ("+P.place+")":P.place||P.city,P.state].filter(Boolean).join(", ")||"GPS";
+  const m=Math.max(0,Math.round((Date.now()-P.at)/60000));let km="";
+  const cps=(P.log||[]).map(x=>x.cp);
+  if(P.lat&&!cps.includes("kamArr")&&!cps.includes("kamDep")){const R=Math.PI/180,a=Math.sin((48.678-P.lat)*R/2)**2+Math.cos(P.lat*R)*Math.cos(48.678*R)*Math.sin((26.585-P.lon)*R/2)**2;km=fmt(X.km,{k:Math.round(2*6371*Math.asin(Math.sqrt(a))*1.25/10)*10})}
+  $("posSub").textContent=[fmt(X.at,{h:localTime(new Date(P.at).toISOString())})+" ("+fmt(X.ago,{m})+")",P.stateStatus?X.al[P.stateStatus]||"":"",km].filter(Boolean).join(" · ");
+  const a=$("posMap");a.hidden=!P.lat;if(P.lat){a.href=`https://www.openstreetmap.org/?mlat=${P.lat}&mlon=${P.lon}#map=12/${P.lat}/${P.lon}`;a.textContent=X.map}
+}
 function renderTrip(){
+  try{renderPos()}catch(e){}
   const c=$("tripCard");if(!c)return;const U=TRIP_UI[lang]||TRIP_UI.uk,P=TRIP_POS||{};
   const show=!!alivePin()&&Date.now()<TRIP_END&&!(P.done&&P.at>=TRIP_START&&Date.now()-P.at>12*3600e3);
   c.hidden=!show;if($("tripLinkBox")){$("tripLinkBox").hidden=!show;$("tripLink").textContent=(ROUTE_TX[lang]||ROUTE_TX.uk).link}
