@@ -1512,8 +1512,12 @@ async function tripUpdate(env) {
   if (kt < "07:00") return;
   const slot = String(Math.floor(now / 1800e3));
   if ((await kv(env).get("trip_upd")) === slot) return;
-  await kv(env).put("trip_upd", slot);
   const real = pos && pos.at >= TRIP.from ? pos : null; // Tests vor dem Start nicht zeigen
+  // in Kamjanez angekommen: Nachtruhe bis zum nächsten Morgen 07:00 (Alarme meldet tripTick weiter)
+  const kd = (t) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" });
+  if (real && effCp(real) === "kamArr" && kd(real.at) === kd(now)) return;
+  if (now < Date.parse("2026-12-08T05:00:00Z")) return; // Mirko: am 7.12. in Kamjanez angekommen, Ruhe bis 07:00
+  await kv(env).put("trip_upd", slot);
   const leg = await legInfo(env, effCp(real), stateKey(real)).catch(() => null);
   await tgBroadcast(env, (T) => {
     const l = (T.wx && T.wx.l) || "uk", L = LEG_TEXT[l] || LEG_TEXT.uk, X = T.tripCp || TRIP_CP_TEXT.uk;
