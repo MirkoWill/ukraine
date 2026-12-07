@@ -1394,14 +1394,17 @@ const LEG_TEXT = {
   uk: { name: { chernihiv_city: "Чернігів", kyivobl: "Київщина", kyiv: "Київ", zhytomyr: "Житомирщина", khmelnytskyi: "Хмельниччина", kamianets: "Кам'янець-Подільський", ternopil: "Тернопільщина", lviv: "Львівщина" },
     t: "🧭 Наступний відрізок:", al: (n, s) => `🔴 Тривога: ${n}${s ? ` (з ${s})` : ""}`, noAl: "🟢 Тривог на маршруті зараз немає", part: (n) => `🟠 Тривога в частині: ${n}`,
     air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Загроз з неба на маршрут за останню годину не повідомлялося.", wx: (n, l, k) => `🧊 ${n}: ожеледиця – ${l}, ${k}`,
+    upd: (t) => `🧭 Дорога · оновлення ${t}`, last: (w, t) => `Останнє повідомлення: ${w} (${t})`, none: "Етапів ще не повідомлено.",
     todo: "Під час тривоги на вокзалі чи зупинці: в укриття, підземний перехід або метро; в автобусі – слухати водія. Не чекати надворі." },
   ru: { name: { chernihiv_city: "Чернигов", kyivobl: "Киевщина", kyiv: "Киев", zhytomyr: "Житомирщина", khmelnytskyi: "Хмельнитчина", kamianets: "Каменец-Подольский", ternopil: "Тернопольщина", lviv: "Львовщина" },
     t: "🧭 Следующий отрезок:", al: (n, s) => `🔴 Тревога: ${n}${s ? ` (с ${s})` : ""}`, noAl: "🟢 Тревог на маршруте сейчас нет", part: (n) => `🟠 Тревога в части: ${n}`,
     air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Угроз с неба на маршрут за последний час не сообщалось.", wx: (n, l, k) => `🧊 ${n}: гололёд – ${l}, ${k}`,
+    upd: (t) => `🧭 Поездка · обновление ${t}`, last: (w, t) => `Последнее сообщение: ${w} (${t})`, none: "Этапов ещё не сообщено.",
     todo: "При тревоге на вокзале или остановке: в укрытие, подземный переход или метро; в автобусе – слушать водителя. Не ждать на улице." },
   de: { name: { chernihiv_city: "Tschernihiw", kyivobl: "Oblast Kyjiw", kyiv: "Kyjiw", zhytomyr: "Oblast Schytomyr", khmelnytskyi: "Oblast Chmelnyzkyj", kamianets: "Kamjanez-Podilskyj", ternopil: "Oblast Ternopil", lviv: "Oblast Lwiw" },
     t: "🧭 Nächster Abschnitt:", al: (n, s) => `🔴 Alarm: ${n}${s ? ` (seit ${s})` : ""}`, noAl: "🟢 Zurzeit kein Alarm auf der Strecke", part: (n) => `🟠 Alarm in Teilen: ${n}`,
     air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Keine Luftbedrohung für die Strecke in der letzten Stunde gemeldet.", wx: (n, l, k) => `🧊 ${n}: Glätte – ${l}, ${k}`,
+    upd: (t) => `🧭 Reise · Update ${t}`, last: (w, t) => `Letzte Meldung: ${w} (${t})`, none: "Noch keine Etappe gemeldet.",
     todo: "Bei Alarm am Busbahnhof oder an der Haltestelle: in einen Schutzraum, eine Unterführung oder die Metro; im Bus den Anweisungen des Fahrers folgen. Nicht draußen warten." },
 };
 async function legInfo(env, cp) {
@@ -1429,6 +1432,24 @@ async function legInfo(env, cp) {
     if (on.length) lines.push(L.todo);
     return lines.join("\n");
   };
+}
+// während der Reise alle 30 Min. ein Update in Telegram (07:00–23:30 Kyjiwer Zeit)
+async function tripUpdate(env) {
+  if (!env.TG_TOKEN) return;
+  const now = Date.now(), pos = await kv(env).get("trip_pos", "json").catch(() => null);
+  if (!tripOn(now, pos)) return;
+  const kt = new Date(now).toLocaleTimeString("sv-SE", { timeZone: "Europe/Kyiv" }).slice(0, 5);
+  if (kt < "07:00") return;
+  const slot = String(Math.floor(now / 1800e3));
+  if ((await kv(env).get("trip_upd")) === slot) return;
+  await kv(env).put("trip_upd", slot);
+  const real = pos && pos.at >= TRIP.from ? pos : null; // Tests vor dem Start nicht zeigen
+  const leg = await legInfo(env, (real && real.cp) || "start").catch(() => null);
+  await tgBroadcast(env, (T) => {
+    const l = (T.wx && T.wx.l) || "uk", L = LEG_TEXT[l] || LEG_TEXT.uk, X = T.tripCp || TRIP_CP_TEXT.uk;
+    const w = real ? (real.cp ? X[real.cp] : X.now.replace("{c}", real.city || real.place || "?")) + (real.cp && (real.city || real.place) ? ` – ${real.city || real.place}` : "") : "";
+    return [L.upd(kyivTime(new Date(now).toISOString())), real ? L.last(w, kyivTime(new Date(real.at).toISOString())) : L.none, "", leg ? leg(l) : "", `${T.app}: ${SITE}`].filter((x, i, a) => x || (x === "" && a[i - 1])).join("\n");
+  });
 }
 // jede Minute während der Reise: Alarm/Entwarnung je Ort, Raketen Richtung Kiew/Chmelnyzkyj. KV nur bei Änderung.
 async function tripTick(env, areas, st) {
@@ -2050,6 +2071,7 @@ export default {
       }
       await tripTick(env, areas, st).catch(() => {});
       const wx = await refreshWx(env).catch(() => null); // Straßenglätte
+      await tripUpdate(env).catch(() => {});
       await wxAlert(env, wx).catch(() => {});
       if (th) await airDigest(env, st, th.air).catch(() => {});
       // News vorbereiten: jede Minute eine Sprache, also jede Sprache alle 2 Min. frisch
