@@ -1408,7 +1408,7 @@ function renderCity(){
 // Alarmkarte: Umrisse aus data/ua-map.json (OpenStreetMap), Status je Oblast vom Server
 let UAMAP=null;
 fetch("data/ua-map.json").then(r=>r.json()).then(j=>{UAMAP=j;renderMap()}).catch(()=>{});
-// Reise auf der Karte: Route Kiew → Schytomyr → Chmelnyzkyj → Kamjanez, Ziel und zuletzt gemeldeter Standort
+// Reise auf der Karte: Route Kiew → Schytomyr → Winnyzja → Kamjanez, Ziel und zuletzt gemeldeter Standort
 const MAP_TRIP_TX={de:{kam:"Kamjanez (Ziel)",me:"Tetiana"},uk:{kam:"Кам'янець (мета)",me:"Тетяна"},ru:{kam:"Каменец (цель)",me:"Татьяна"}};
 function mapTrip(kx,ky,cx,cy){
   if(Date.now()>=TRIP_END)return "";const P=TRIP_POS||{};
@@ -1418,7 +1418,7 @@ function mapTrip(kx,ky,cx,cy){
   const m=l=>Math.log(Math.tan(Math.PI/4+l*Math.PI/360));
   const sx=(cx-kx)/(31.294-30.523),sy=(cy-ky)/(m(51.494)-m(50.45));
   const xy=(la,lo)=>[kx+(lo-30.523)*sx,ky+(m(la)-m(50.45))*sy];
-  const R=[[50.45,30.523],[50.254,28.658],[49.422,26.987],[48.678,26.585]].map(([a,b])=>xy(a,b));
+  const R=[[50.45,30.523],[50.254,28.658],[49.233,28.468],[48.678,26.585]].map(([a,b])=>xy(a,b));
   const X=MAP_TRIP_TX[lang]||MAP_TRIP_TX.uk,A=(LIVE&&LIVE.areas&&LIVE.areas.kamianets)||{};
   const [tx,ty]=R[3];
   let g=`<polyline points="${R.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="#1d2230" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>`;
@@ -1540,13 +1540,13 @@ const TRAVEL_TX={
 };
 const WX_UI={
  de:{soon:"nächste 6 Std.",later:"später {l} – {k}, ab {t}",t:"🧊 Straßenglätte",none:"keine Glätte erwartet",lvl:["","Glätte möglich","Glätte hoch","Glätte sehr hoch"],kind:{frz:"Eisregen",rainFrz:"Regen bei Frost – Glatteis",snow:"Schnee / Schneematsch",wetFrz:"überfrierende Nässe",frost:"Reifglätte"},tmp:"{a} bis {b} °C",
-  name:{chernihiv_city:"Tschernihiw",kyiv:"Kyjiw",zhytomyr:"Schytomyr",khmelnytskyi:"Chmelnyzkyj",kamianets:"Kamjanez-Podilskyj"},
+  name:{chernihiv_city:"Tschernihiw",kyiv:"Kyjiw",zhytomyr:"Schytomyr",vinnytsia:"Winnyzja",khmelnytskyi:"Chmelnyzkyj",kamianets:"Kamjanez-Podilskyj"},
   note:"Wettermodell (Open-Meteo / MET Norway), alle 30 Min. neu. Der Straßenzustand vor Ort kann abweichen. Bei hoher Gefahr: mehr Zeit einplanen, Vorsicht an Haltestellen und Stufen, Verspätungen sind normal."},
  uk:{soon:"наступні 6 год.",later:"пізніше {l} – {k}, з {t}",t:"🧊 Ожеледиця",none:"ожеледиці не очікується",lvl:["","можлива ожеледиця","ожеледиця: висока небезпека","ожеледиця: дуже висока небезпека"],kind:{frz:"крижаний дощ",rainFrz:"дощ при морозі",snow:"сніг / сніжна каша",wetFrz:"мокра дорога замерзає",frost:"іній"},tmp:"від {a} до {b} °C",
-  name:{chernihiv_city:"Чернігів",kyiv:"Київ",zhytomyr:"Житомир",khmelnytskyi:"Хмельницький",kamianets:"Кам'янець-Подільський"},
+  name:{chernihiv_city:"Чернігів",kyiv:"Київ",zhytomyr:"Житомир",vinnytsia:"Вінниця",khmelnytskyi:"Хмельницький",kamianets:"Кам'янець-Подільський"},
   note:"Прогноз погоди (Open-Meteo / MET Norway), оновлення кожні 30 хв. Реальний стан доріг може відрізнятися. При високій небезпеці: більше часу на дорогу, обережно на зупинках і сходах, затримки – нормально."},
  ru:{soon:"ближайшие 6 ч.",later:"позже {l} – {k}, с {t}",t:"🧊 Гололёд",none:"гололёда не ожидается",lvl:["","возможен гололёд","гололёд: высокая опасность","гололёд: очень высокая опасность"],kind:{frz:"ледяной дождь",rainFrz:"дождь при морозе",snow:"снег / снежная каша",wetFrz:"мокрая дорога подмерзает",frost:"иней"},tmp:"от {a} до {b} °C",
-  name:{chernihiv_city:"Чернигов",kyiv:"Киев",zhytomyr:"Житомир",khmelnytskyi:"Хмельницкий",kamianets:"Каменец-Подольский"},
+  name:{chernihiv_city:"Чернигов",kyiv:"Киев",zhytomyr:"Житомир",vinnytsia:"Винница",khmelnytskyi:"Хмельницкий",kamianets:"Каменец-Подольский"},
   note:"Прогноз погоды (Open-Meteo / MET Norway), обновление каждые 30 мин. Реальное состояние дорог может отличаться. При высокой опасности: больше времени на дорогу, осторожно на остановках и ступенях, задержки – это нормально."},
 };
 // Alarm-Statistik der Strecke Kiew → Kamjanez, 2.11.–7.12.2026 (offizieller Alarm-Datensatz, Bezirke an der Strecke)
@@ -1590,7 +1590,7 @@ function renderTravel(){
   if(!$("tpList"))return;const X=TRAVEL_TX[lang]||TRAVEL_TX.uk,A=(LIVE&&LIVE.areas)||{};
   $("tpT").textContent=X.tpT;$("tpNote").textContent=X.tpNote;
   const row=(name,a)=>{const s=a?stOf(a):null;return `<div class="row"><span class="dot ${s?stCls(s):""}"></span><div class="grow"><div class="name">${escH(name)}</div><div class="sub">${s?stTxt(s):"…"}</div></div><div class="right">${a&&a.since&&s!=="clear"?t("since")+" "+localTime(a.since):""}</div></div>`};
-  let R=["kyiv","kyivobl","zhytomyr","khmelnytskyi","kamianets"].map(k=>row(t("areas")[k],A[k])).join("");
+  let R=["kyiv","kyivobl","zhytomyr","vinnytsia","khmelnytskyi","kamianets"].map(k=>row(t("areas")[k],A[k])).join("");
   const P=TRIP_POS||{};
   if(P.state&&P.stateStatus)R+=row(X.cur+": "+[P.city||P.place,P.state].filter(Boolean).join(", "),{status:P.stateStatus==="clear"?"clear":P.stateStatus,since:null});
   $("tpList").innerHTML=R;

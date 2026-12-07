@@ -1416,24 +1416,24 @@ async function tripReport(env, b) {
 // Lage für die nächste Etappe – hängt an jeder Etappen-Meldung (Alarm, Luftlage, Glätte)
 const LEG = {
   start: ["chernihiv_city", "kyivobl", "kyiv"], dep: ["kyivobl", "kyiv"], kyivArr: ["kyiv"],
-  kyivDep: ["kyivobl", "zhytomyr", "khmelnytskyi", "kamianets"], kamArr: ["kamianets"],
+  kyivDep: ["kyivobl", "zhytomyr", "vinnytsia", "khmelnytskyi", "kamianets"], kamArr: ["kamianets"],
   kamDep: ["kamianets", "khmelnytskyi", "ternopil", "lviv"],
 };
 const LEG_RE = { chernihiv_city: /Чернігів|Чернигов/i, kyivobl: /Київщин|Бровар|Бориспіл|Ірпін|Бучі|Фастів/i, kyiv: TRIP_RE.kyiv, zhytomyr: /Житомир/i,
-  khmelnytskyi: /Хмельни[цч]/i, kamianets: /Кам['’ʼ`]?янець|Поділл/i, ternopil: /Терноп/i, lviv: /Львів|Львов/i };
-const LEG_WX = { chernihiv_city: "chernihiv_city", kyivobl: "kyiv", kyiv: "kyiv", zhytomyr: "zhytomyr", khmelnytskyi: "khmelnytskyi", kamianets: "kamianets" };
+  vinnytsia: /Вінниц|Калинівк|Хмільник|Бар[\s,.]|Летичів/i, khmelnytskyi: /Хмельни[цч]/i, kamianets: /Кам['’ʼ`]?янець|Поділл/i, ternopil: /Терноп/i, lviv: /Львів|Львов/i };
+const LEG_WX = { chernihiv_city: "chernihiv_city", kyivobl: "kyiv", kyiv: "kyiv", zhytomyr: "zhytomyr", vinnytsia: "vinnytsia", khmelnytskyi: "khmelnytskyi", kamianets: "kamianets" };
 const LEG_TEXT = {
-  uk: { name: { chernihiv_city: "Чернігів", kyivobl: "Київщина", kyiv: "Київ", zhytomyr: "Житомирщина", khmelnytskyi: "Хмельниччина", kamianets: "Кам'янець-Подільський", ternopil: "Тернопільщина", lviv: "Львівщина" },
+  uk: { name: { chernihiv_city: "Чернігів", kyivobl: "Київщина", kyiv: "Київ", zhytomyr: "Житомирщина", vinnytsia: "Вінниччина", khmelnytskyi: "Хмельниччина", kamianets: "Кам'янець-Подільський", ternopil: "Тернопільщина", lviv: "Львівщина" },
     t: "🧭 Наступний відрізок:", here: "📍 Зараз тут:", al: (n, s) => `🔴 Тривога: ${n}${s ? ` (з ${s})` : ""}`, noAl: "🟢 Тривог на маршруті зараз немає", part: (n) => `🟠 Тривога в частині: ${n}`,
     air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Загроз з неба на маршрут за останню годину не повідомлялося.", wx: (n, l, k) => `🧊 ${n}: ожеледиця – ${l}, ${k}`,
     upd: (t) => `🧭 Дорога · оновлення ${t}`, last: (w, t) => `Останнє повідомлення: ${w} (${t})`, none: "Етапів ще не повідомлено.",
     todo: "Під час тривоги на вокзалі чи зупинці: в укриття, підземний перехід або метро; в автобусі – слухати водія. Не чекати надворі." },
-  ru: { name: { chernihiv_city: "Чернигов", kyivobl: "Киевщина", kyiv: "Киев", zhytomyr: "Житомирщина", khmelnytskyi: "Хмельнитчина", kamianets: "Каменец-Подольский", ternopil: "Тернопольщина", lviv: "Львовщина" },
+  ru: { name: { chernihiv_city: "Чернигов", kyivobl: "Киевщина", kyiv: "Киев", zhytomyr: "Житомирщина", vinnytsia: "Винничина", khmelnytskyi: "Хмельнитчина", kamianets: "Каменец-Подольский", ternopil: "Тернопольщина", lviv: "Львовщина" },
     t: "🧭 Следующий отрезок:", here: "📍 Сейчас здесь:", al: (n, s) => `🔴 Тревога: ${n}${s ? ` (с ${s})` : ""}`, noAl: "🟢 Тревог на маршруте сейчас нет", part: (n) => `🟠 Тревога в части: ${n}`,
     air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Угроз с неба на маршрут за последний час не сообщалось.", wx: (n, l, k) => `🧊 ${n}: гололёд – ${l}, ${k}`,
     upd: (t) => `🧭 Поездка · обновление ${t}`, last: (w, t) => `Последнее сообщение: ${w} (${t})`, none: "Этапов ещё не сообщено.",
     todo: "При тревоге на вокзале или остановке: в укрытие, подземный переход или метро; в автобусе – слушать водителя. Не ждать на улице." },
-  de: { name: { chernihiv_city: "Tschernihiw", kyivobl: "Oblast Kyjiw", kyiv: "Kyjiw", zhytomyr: "Oblast Schytomyr", khmelnytskyi: "Oblast Chmelnyzkyj", kamianets: "Kamjanez-Podilskyj", ternopil: "Oblast Ternopil", lviv: "Oblast Lwiw" },
+  de: { name: { chernihiv_city: "Tschernihiw", kyivobl: "Oblast Kyjiw", kyiv: "Kyjiw", zhytomyr: "Oblast Schytomyr", vinnytsia: "Oblast Winnyzja", khmelnytskyi: "Oblast Chmelnyzkyj", kamianets: "Kamjanez-Podilskyj", ternopil: "Oblast Ternopil", lviv: "Oblast Lwiw" },
     t: "🧭 Nächster Abschnitt:", here: "📍 Aktueller Ort:", al: (n, s) => `🔴 Alarm: ${n}${s ? ` (seit ${s})` : ""}`, noAl: "🟢 Zurzeit kein Alarm auf der Strecke", part: (n) => `🟠 Alarm in Teilen: ${n}`,
     air: (t, x) => `✈️ ${t}: «${x}»`, noAir: "Keine Luftbedrohung für die Strecke in der letzten Stunde gemeldet.", wx: (n, l, k) => `🧊 ${n}: Glätte – ${l}, ${k}`,
     upd: (t) => `🧭 Reise · Update ${t}`, last: (w, t) => `Letzte Meldung: ${w} (${t})`, none: "Noch keine Etappe gemeldet.",
@@ -1444,7 +1444,7 @@ function stateKey(p) {
   if (!p || !p.stateId) return null;
   if (p.stateId === "31") return "kyiv";
   const n = p.state || "";
-  return /Київськ/.test(n) ? "kyivobl" : /Житомир/.test(n) ? "zhytomyr" : /Хмельни/.test(n) ? "khmelnytskyi" : /Тернопіл/.test(n) ? "ternopil" : /Львів/.test(n) ? "lviv" : null;
+  return /Київськ/.test(n) ? "kyivobl" : /Житомир/.test(n) ? "zhytomyr" : /Вінниц/.test(n) ? "vinnytsia" : /Хмельни/.test(n) ? "khmelnytskyi" : /Тернопіл/.test(n) ? "ternopil" : /Львів/.test(n) ? "lviv" : null;
 }
 async function legInfo(env, cp, here) {
   let keys = LEG[cp || "start"];
@@ -1498,7 +1498,7 @@ function tripRegion(pos, now = Date.now()) {
   const h = (now - last.at) / 3600e3;
   const K = {
     dep: ["kyivobl", "kyiv"], kyivArr: ["kyiv"],
-    kyivDep: h < 1.5 ? ["kyiv", "kyivobl"] : h < 4 ? ["zhytomyr"] : ["khmelnytskyi", "kamianets"], // geschätzt nach Fahrzeit
+    kyivDep: h < 1.5 ? ["kyiv", "kyivobl"] : h < 3.5 ? ["zhytomyr"] : h < 5 ? ["vinnytsia"] : ["khmelnytskyi", "kamianets"], // geschätzt nach Fahrzeit (über Winnyzja)
     kamArr: ["kamianets"], kamDep: ["khmelnytskyi"],
   }[last.cp];
   return { keys: K || ["chernihiv_city"], home: !K };
@@ -1564,7 +1564,7 @@ async function tripTest(env, chat) {
 
 
 // ---- Wetter: Straßenglätte an den Orten der Reise (Open-Meteo, Ersatz: MET Norway) ----
-const WX_PLACES = { chernihiv_city: [51.494, 31.294], kyiv: [50.45, 30.523], zhytomyr: [50.254, 28.658], khmelnytskyi: [49.422, 26.987], kamianets: [48.678, 26.585] };
+const WX_PLACES = { chernihiv_city: [51.494, 31.294], kyiv: [50.45, 30.523], zhytomyr: [50.254, 28.658], vinnytsia: [49.233, 28.468], khmelnytskyi: [49.422, 26.987], kamianets: [48.678, 26.585] };
 const WX_SNOW = new Set([71, 73, 75, 77, 85, 86]), WX_FRZ = new Set([56, 57, 66, 67]);
 // eine Stunde → [Stufe 0–3, Art]; wet = Niederschlag in den 6 Std. davor (mm)
 function iceHour(h, wet) {
@@ -1639,7 +1639,7 @@ const WX_TEXT = {
     warn: "🧊 Glätte auf den Straßen", line: (p, l, k, f, t) => `• ${p}: Gefahr ${l} – ${k}, ${f}–${t}`, todo: "Bus/Auto: mehr Zeit einplanen, Vorsicht an Haltestellen und Stufen, Schuhe mit Profil. Verspätungen sind normal.", brief: (l, k, f, t) => `🧊 Glätte: Gefahr ${l} – ${k} (${f}–${t}).` },
 };
 for (const l of Object.keys(WX_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].wx = WX_TEXT[l];
-const WX_NAME = { uk: { zhytomyr: "Житомир", khmelnytskyi: "Хмельницький" }, ru: { zhytomyr: "Житомир", khmelnytskyi: "Хмельницкий" }, de: { zhytomyr: "Schytomyr", khmelnytskyi: "Chmelnyzkyj" } };
+const WX_NAME = { uk: { zhytomyr: "Житомир", vinnytsia: "Вінниця", khmelnytskyi: "Хмельницький" }, ru: { zhytomyr: "Житомир", vinnytsia: "Винница", khmelnytskyi: "Хмельницкий" }, de: { zhytomyr: "Schytomyr", vinnytsia: "Winnyzja", khmelnytskyi: "Chmelnyzkyj" } };
 const wxPlaceName = (l, k, P) => k === "pos" ? P.name : (TRIP_TEXT[l] || TRIP_TEXT.uk).place[k] || WX_NAME[l][k] || k;
 // während der Reise: Warnung, wenn irgendwo auf der Strecke Glätte „hoch“ droht; je Tag einmal, erneut nur bei höherer Stufe
 async function wxAlert(env, wx) {
