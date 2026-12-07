@@ -533,29 +533,6 @@ nav.tabs a[aria-current="page"]{color:var(--olive)}
     <p class="small" id="rsSum"></p>
     <p class="small muted" id="rsNote"></p>
   </div>
-  <div class="card stripe bad">
-    <h3 id="taT"></h3>
-    <div class="list" id="taList"></div>
-  </div>
-  <div class="card">
-    <h3 id="tlT"></h3>
-    <div id="tlLegs"></div>
-    <p class="small" id="tlSum"></p>
-    <a class="btn" href="#route" id="tlMore"></a>
-  </div>
-  <div class="card">
-    <h3 id="ckT"></h3>
-    <div id="ckList"></div>
-  </div>
-  <div class="card stripe bad">
-    <h3 data-i="emT">Notrufnummern</h3>
-    <div class="list" id="emList"></div>
-    <p class="small muted" data-i="emNote">Kostenlos, auch ohne Guthaben. Die Nummer zeigen, falls der Link nicht wählt.</p>
-  </div>
-  <div class="card">
-    <h3 data-i="afterT">Nach einem Einschlag</h3>
-    <ul class="rules" data-list="after"></ul>
-  </div>
   <div class="card">
     <h3 id="bdT"></h3>
     <p id="bdBody"></p>
@@ -1084,7 +1061,7 @@ function applyText(){
   document.querySelectorAll("[data-i]").forEach(el=>{const v=t(el.dataset.i);if(typeof v==="string")el.textContent=v});
   document.querySelectorAll("[data-list]").forEach(ul=>{ul.innerHTML=t(ul.dataset.list).map(x=>`<li>${x}</li>`).join("")});
   $("langLbl").textContent={uk:"UA",ru:"RU",de:"DE"}[lang];$("heroRefresh").setAttribute("aria-label",t("refresh"));$("heroRefresh").title=t("refresh");
-  $("emList").innerHTML=t("em").map(([n,d])=>`<div class="row"><a class="em" href="tel:${n}">${n}</a><div class="grow"><div class="name">${d}</div></div></div>`).join("");
+  if($("emList"))$("emList").innerHTML=t("em").map(([n,d])=>`<div class="row"><a class="em" href="tel:${n}">${n}</a><div class="grow"><div class="name">${d}</div></div></div>`).join("");
   $("heroTitle").textContent=t(HERO[view]);
 }
 
@@ -1592,12 +1569,6 @@ function renderTravel(){
   const P=TRIP_POS||{};
   if(P.state&&P.stateStatus)R+=row(X.cur+": "+[P.city||P.place,P.state].filter(Boolean).join(", "),{status:P.stateStatus==="clear"?"clear":P.stateStatus,since:null});
   $("tpList").innerHTML=R;
-  $("taT").textContent=X.taT;$("taList").innerHTML=X.ta.map(([h,x])=>`<div class="row"><div class="grow"><div class="name">${h}</div><div class="sub">${x}</div></div></div>`).join("");
-  $("tlT").textContent=X.tlT;$("tlMore").textContent=X.tlMore;
-  if(STATS){const p=plan("bus",dep);$("tlLegs").innerHTML=p.rows.map(r=>`<div class="leg"><span class="t">${hh(r.start)}</span><span><b>${t("areas")[r.a]}</b>${r.ch?` <span class="muted small">· ${t("change")}</span>`:""}</span><span class="pct ${cls(r.r)}">${num(r.r.toFixed(0))} %</span></div>`).join("");$("tlSum").textContent=fmt(X.arr,{a:hh(p.arr)})}
-  $("ckT").textContent=X.ckT;let ck={};try{ck=JSON.parse(localStorage.getItem("ck")||"{}")}catch(e){}
-  $("ckList").innerHTML=X.ck.map((x,i)=>`<label class="row" style="gap:10px;cursor:pointer"><input type="checkbox" data-ck="${i}"${ck[i]?" checked":""}><span class="grow">${x}</span></label>`).join("");
-  $("ckList").querySelectorAll("input").forEach(el=>el.onchange=()=>{ck[el.dataset.ck]=el.checked;try{localStorage.setItem("ck",JSON.stringify(ck))}catch(e){}});
   $("bdT").textContent=X.bdT;$("bdBody").innerHTML=X.bd;
 }
 function renderLive(){
