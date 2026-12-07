@@ -1539,13 +1539,13 @@ const TRAVEL_TX={
   bdT:"Дальше и граница",bd:"Маршрут от Каменца-Подольского пока не определён. На каждой остановке вписать город вверху. Очереди на границе: <a href=\"https://dpsu.gov.ua/\" target=\"_blank\" rel=\"noopener\">dpsu.gov.ua</a> (Украина) · <a href=\"https://granica.gov.pl/\" target=\"_blank\" rel=\"noopener\">granica.gov.pl</a> (Польша). После границы нажать «Пересекла границу» — тогда предупреждения для дороги выключатся."},
 };
 const WX_UI={
- de:{t:"🧊 Straßenglätte, nächste 24 Std.",none:"keine Glätte erwartet",lvl:["","Glätte möglich","Glätte: Gefahr hoch","Glätte: Gefahr sehr hoch"],kind:{frz:"Eisregen",rainFrz:"Regen bei Frost – Glatteis",snow:"Schnee / Schneematsch",wetFrz:"überfrierende Nässe",frost:"Reifglätte"},tmp:"{a} bis {b} °C",
+ de:{soon:"nächste 6 Std.",later:"später {l} – {k}, ab {t}",t:"🧊 Straßenglätte",none:"keine Glätte erwartet",lvl:["","Glätte möglich","Glätte hoch","Glätte sehr hoch"],kind:{frz:"Eisregen",rainFrz:"Regen bei Frost – Glatteis",snow:"Schnee / Schneematsch",wetFrz:"überfrierende Nässe",frost:"Reifglätte"},tmp:"{a} bis {b} °C",
   name:{chernihiv_city:"Tschernihiw",kyiv:"Kyjiw",zhytomyr:"Schytomyr",khmelnytskyi:"Chmelnyzkyj",kamianets:"Kamjanez-Podilskyj"},
   note:"Wettermodell (Open-Meteo / MET Norway), alle 30 Min. neu. Der Straßenzustand vor Ort kann abweichen. Bei hoher Gefahr: mehr Zeit einplanen, Vorsicht an Haltestellen und Stufen, Verspätungen sind normal."},
- uk:{t:"🧊 Ожеледиця, наступні 24 год.",none:"ожеледиці не очікується",lvl:["","можлива ожеледиця","ожеледиця: висока небезпека","ожеледиця: дуже висока небезпека"],kind:{frz:"крижаний дощ",rainFrz:"дощ при морозі",snow:"сніг / сніжна каша",wetFrz:"мокра дорога замерзає",frost:"іній"},tmp:"від {a} до {b} °C",
+ uk:{soon:"наступні 6 год.",later:"пізніше {l} – {k}, з {t}",t:"🧊 Ожеледиця",none:"ожеледиці не очікується",lvl:["","можлива ожеледиця","ожеледиця: висока небезпека","ожеледиця: дуже висока небезпека"],kind:{frz:"крижаний дощ",rainFrz:"дощ при морозі",snow:"сніг / сніжна каша",wetFrz:"мокра дорога замерзає",frost:"іній"},tmp:"від {a} до {b} °C",
   name:{chernihiv_city:"Чернігів",kyiv:"Київ",zhytomyr:"Житомир",khmelnytskyi:"Хмельницький",kamianets:"Кам'янець-Подільський"},
   note:"Прогноз погоди (Open-Meteo / MET Norway), оновлення кожні 30 хв. Реальний стан доріг може відрізнятися. При високій небезпеці: більше часу на дорогу, обережно на зупинках і сходах, затримки – нормально."},
- ru:{t:"🧊 Гололёд, ближайшие 24 ч.",none:"гололёда не ожидается",lvl:["","возможен гололёд","гололёд: высокая опасность","гололёд: очень высокая опасность"],kind:{frz:"ледяной дождь",rainFrz:"дождь при морозе",snow:"снег / снежная каша",wetFrz:"мокрая дорога подмерзает",frost:"иней"},tmp:"от {a} до {b} °C",
+ ru:{soon:"ближайшие 6 ч.",later:"позже {l} – {k}, с {t}",t:"🧊 Гололёд",none:"гололёда не ожидается",lvl:["","возможен гололёд","гололёд: высокая опасность","гололёд: очень высокая опасность"],kind:{frz:"ледяной дождь",rainFrz:"дождь при морозе",snow:"снег / снежная каша",wetFrz:"мокрая дорога подмерзает",frost:"иней"},tmp:"от {a} до {b} °C",
   name:{chernihiv_city:"Чернигов",kyiv:"Киев",zhytomyr:"Житомир",khmelnytskyi:"Хмельницкий",kamianets:"Каменец-Подольский"},
   note:"Прогноз погоды (Open-Meteo / MET Norway), обновление каждые 30 мин. Реальное состояние дорог может отличаться. При высокой опасности: больше времени на дорогу, осторожно на остановках и ступенях, задержки – это нормально."},
 };
@@ -1578,9 +1578,11 @@ function renderWx(){
   c.hidden=false;$("wxT").textContent=U.t;$("wxNote").textContent=U.note;
   $("wxList").innerHTML=Object.entries(WX.places).filter(([k])=>k!=="chernihiv_city").map(([k,p])=>{
     const nm=k==="pos"?"📍 "+(p.name||""):U.name[k]||k;
-    const what=p.lvl?U.lvl[p.lvl]+" – "+(U.kind[p.kind]||"")+", "+localTime(new Date(p.from).toISOString())+"–"+localTime(new Date(p.to+3600e3).toISOString()):U.none;
+    const S=p.s||p,tm=x=>localTime(new Date(x).toISOString());
+    let what=(S.lvl?U.lvl[S.lvl]+" – "+(U.kind[S.kind]||""):U.none)+" ("+U.soon+")";
+    if(p.lvl>S.lvl)what+=" · "+fmt(U.later,{l:U.lvl[p.lvl],k:U.kind[p.kind]||"",t:tm(p.from)});
     const tmp=p.tmin!==null&&p.tmin!==undefined?fmt(U.tmp,{a:num(p.tmin),b:num(p.tmax)}):"";
-    return `<div class="row"><span class="dot ${cl[p.lvl]||""}"></span><div class="grow"><div class="name">${escH(nm)}</div><div class="sub">${escH(what)}</div></div><div class="right">${tmp}</div></div>`}).join("");
+    return `<div class="row"><span class="dot ${cl[(p.s||p).lvl]||""}"></span><div class="grow"><div class="name">${escH(nm)}</div><div class="sub">${escH(what)}</div></div><div class="right">${tmp}</div></div>`}).join("");
 }
 function renderTravel(){
   try{renderWx()}catch(e){}

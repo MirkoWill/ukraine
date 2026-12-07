@@ -1466,8 +1466,9 @@ async function legInfo(env, cp, here) {
     const seen = new Set();
     for (const k of keys) {
       const w = wx && wx.places && wx.places[LEG_WX[k]];
-      if (!w || w.lvl < 2 || seen.has(LEG_WX[k])) continue; seen.add(LEG_WX[k]);
-      lines.push(L.wx(L.name[k], W.lvl[w.lvl], W.kind[w.kind]));
+      const ws = w && (w.s || w);
+      if (!ws || ws.lvl < 2 || seen.has(LEG_WX[k])) continue; seen.add(LEG_WX[k]);
+      lines.push(L.wx(L.name[k], W.lvl[ws.lvl], W.kind[ws.kind]));
     }
     if (on.length) lines.push(L.todo);
     return lines.join("\n");
@@ -1570,9 +1571,10 @@ function iceHour(h, wet) {
   const T = h.T, p = h.p || 0;
   if (T === null || T === undefined) return [0, ""];
   if (WX_FRZ.has(h.c) || (h.c === "sleet" && T <= 0.5)) return [3, "frz"];
-  if ((h.sn > 0 || WX_SNOW.has(h.c) || h.c === "snow" || h.c === "sleet") && T <= 1.5) return [h.sn >= 1 || p >= 1.5 ? 3 : 2, "snow"];
+  // Schnee: leichter Schneefall (unter 0,3 cm/Std.) nur „möglich“ – Hauptstraßen werden geräumt und gestreut
+  if ((h.sn > 0 || WX_SNOW.has(h.c) || h.c === "snow" || h.c === "sleet") && T <= 1.5) return [h.sn >= 1 || p >= 1.5 ? 3 : h.sn >= 0.3 || p >= 0.4 ? 2 : 1, "snow"];
   if (p >= 0.1 && T <= 0.5) return [3, "rainFrz"];
-  if (T <= 0 && wet >= 0.3) return [2, "wetFrz"];
+  if (T <= 0 && wet >= 0.3) return [wet >= 1 ? 2 : 1, "wetFrz"]; // nur nach nennenswertem Niederschlag „hoch“
   if (T <= 0 && h.d !== null && h.d !== undefined && T - h.d <= 1.5) return [1, "frost"];
   return [0, ""];
 }
@@ -1580,15 +1582,17 @@ function wxSummary(hours, now) {
   const H = hours.filter((h) => h.t > now - 7 * 3600e3).sort((a, b) => a.t - b.t);
   const next = [];
   let best = [0, ""], from = null, to = null, tmin = null, tmax = null;
+  const soon = { lvl: 0, kind: "", from: null, to: null }; // nächste 6 Std. – das zählt unterwegs
   for (let i = 0; i < H.length; i++) {
     const h = H[i]; if (h.t < now - 3600e3 || h.t > now + 24 * 3600e3) continue;
     const wet = H.filter((x) => x.t < h.t && x.t >= h.t - 6 * 3600e3).reduce((s, x) => s + (x.p || 0), 0);
     const [l, k] = iceHour(h, wet);
     tmin = tmin === null ? h.T : Math.min(tmin, h.T); tmax = tmax === null ? h.T : Math.max(tmax, h.T);
     if (l > best[0]) { best = [l, k]; from = h.t; to = h.t; } else if (l === best[0] && l > 0) to = h.t;
+    if (h.t <= now + 6 * 3600e3) { if (l > soon.lvl) Object.assign(soon, { lvl: l, kind: k, from: h.t, to: h.t }); else if (l === soon.lvl && l > 0) soon.to = h.t; }
     next.push([h.t, Math.round(h.T), l]);
   }
-  return { lvl: best[0], kind: best[1], from, to, tmin: tmin === null ? null : Math.round(tmin), tmax: tmax === null ? null : Math.round(tmax), h: next.filter((_, i) => i % 3 === 0) };
+  return { lvl: best[0], kind: best[1], from, to, s: soon, tmin: tmin === null ? null : Math.round(tmin), tmax: tmax === null ? null : Math.round(tmax), h: next.filter((_, i) => i % 3 === 0) };
 }
 async function wxOpenMeteo(pts) {
   const q = (i) => pts.map((p) => p[i]).join(",");
@@ -1612,7 +1616,7 @@ async function wxMet(p) {
 async function refreshWx(env, force) {
   const old = await kv(env).get("wx", "json").catch(() => null);
   const now = Date.now();
-  if (!force && old && now - old.at < 30 * 60e3) return old;
+  if (!force && old && now - old.at < 30 * 60e3 && Object.values(old.places || {}).every((p) => p.s)) return old;
   const pos = await kv(env).get("trip_pos", "json").catch(() => null);
   const keys = Object.keys(WX_PLACES), pts = keys.map((k) => WX_PLACES[k]);
   if (pos && pos.lat && pos.lon && tripOn(now, pos)) { keys.push("pos"); pts.push([+pos.lat, +pos.lon]); }
@@ -1642,7 +1646,7 @@ async function wxAlert(env, wx) {
   if (!wx || !env.TG_TOKEN) return;
   const pos = await kv(env).get("trip_pos", "json").catch(() => null);
   if (!tripOn(Date.now(), pos)) return;
-  const bad = Object.entries(wx.places).filter(([, p]) => p.lvl >= 2);
+  const bad = Object.entries(wx.places).map(([k, p]) => [k, { ...(p.s || p), name: p.name }]).filter(([, p]) => p.lvl >= 2); // nur die nächsten 6 Std.
   if (!bad.length) return;
   const max = Math.max(...bad.map(([, p]) => p.lvl)), day = kyivDay(Date.now());
   const prev = (await kv(env).get("wx_sent", "json").catch(() => null)) || {};
