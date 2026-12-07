@@ -1943,6 +1943,38 @@ async function tokenOk(env, request) {
 const PUSH_HOST = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/;
 
 // ---------- Handler ----------
+async function liveData(env) {
+    let areas, source;
+    try {
+      [areas, source] = await getAreas();
+    } catch (e) {
+      return { error: "Quellen nicht erreichbar" };
+    }
+    let hist = null, spans = null, threat = null, hRaw = null;
+    try { const h = await readHist(env); hRaw = h; hist = last24(h); spans = alarms24(h); } catch (e) {}
+    const nation = areas._nation || null, map = areas._map || null;
+    delete areas._nation; delete areas._map;
+    try { if (kv(env)) threat = assessThreat(await kv(env).get("threat3", "json"), hist, nation, hRaw); } catch (e) {}
+    const updated = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+    const tp = kv(env) ? await kv(env).get("trip_pos", "json").catch(() => null) : null;
+    delete areas._states;
+    const wx = kv(env) ? await kv(env).get("wx", "json").catch(() => null) : null;
+    return ({ updated, source, areas, nation, map, last24h: hist, alarms24: spans, threat, trip: tripOn(Date.now(), tp), wx });
+}
+// Tschernihiw-Reiter und Zahlen: einmal täglich (08:00 Kyjiw) eingefrorene Zusammenfassung
+async function dailySnap(env, force) {
+  const [kd, kt] = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).split(" ");
+  if (!force && (kt < "08:00" || (await kv(env).get("dsnap_day")) === kd)) return null;
+  const live = await liveData(env);
+  if (live.error) return null;
+  delete live.trip; delete live.wx;
+  const news = { uk: await getNews("uk", env, null), de: await getNews("de", env, null) };
+  const stats = await buildStats(env);
+  const snap = { at: new Date().toISOString(), live, news, stats };
+  await kv(env).put("dsnap", JSON.stringify(snap));
+  await kv(env).put("dsnap_day", kd);
+  return snap;
+}
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") return new Response(null, { headers: HEADERS });
@@ -1950,7 +1982,15 @@ export default {
 
     if (path === "/stats") {
       if (!kv(env)) return json({ error: "Kein KV-Speicher verbunden" }, 503);
-      return json(await buildStats(env), 200, { "cache-control": "public, max-age=120" });
+      const sn = await kv(env).get("dsnap", "json"); // nur einmal am Tag neu
+      return json(sn && sn.stats ? sn.stats : await buildStats(env), 200, { "cache-control": "public, max-age=300" });
+    }
+    if (path === "/daily") {
+      if (!kv(env)) return json({ error: "Kein KV-Speicher verbunden" }, 503);
+      const lang = new URL(request.url).searchParams.get("lang") === "de" ? "de" : "uk";
+      const sn = (await kv(env).get("dsnap", "json")) || (await dailySnap(env, true));
+      if (!sn) return json({ error: "Noch keine Zusammenfassung" }, 503);
+      return json({ at: sn.at, live: sn.live, news: sn.news[lang] }, 200, { "cache-control": "public, max-age=300" });
     }
     if (path === "/news") {
       const lang = new URL(request.url).searchParams.get("lang");
@@ -2062,22 +2102,8 @@ export default {
       return json({ ok: status >= 200 && status < 300, status });
     }
 
-    let areas, source;
-    try {
-      [areas, source] = await getAreas();
-    } catch (e) {
-      return json({ error: "Quellen nicht erreichbar" }, 502);
-    }
-    let hist = null, spans = null, threat = null, hRaw = null;
-    try { const h = await readHist(env); hRaw = h; hist = last24(h); spans = alarms24(h); } catch (e) {}
-    const nation = areas._nation || null, map = areas._map || null;
-    delete areas._nation; delete areas._map;
-    try { if (kv(env)) threat = assessThreat(await kv(env).get("threat3", "json"), hist, nation, hRaw); } catch (e) {}
-    const updated = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-    const tp = kv(env) ? await kv(env).get("trip_pos", "json").catch(() => null) : null;
-    delete areas._states;
-    const wx = kv(env) ? await kv(env).get("wx", "json").catch(() => null) : null;
-    return json({ updated, source, areas, nation, map, last24h: hist, alarms24: spans, threat, trip: tripOn(Date.now(), tp), wx });
+    const d = await liveData(env);
+    return d.error ? json(d, 502) : json(d);
   },
 
   async scheduled(event, env, ctx) {
@@ -2105,6 +2131,7 @@ export default {
       await tripTick(env, areas, st).catch(() => {});
       const wx = await refreshWx(env).catch(() => null); // Straßenglätte
       await tripUpdate(env).catch(() => {});
+      ctx.waitUntil(dailySnap(env).catch(() => {}));
       await wxAlert(env, wx).catch(() => {});
       if (th && !away) await airDigest(env, st, th.air).catch(() => {});
       // News vorbereiten: jede Minute eine Sprache, also jede Sprache alle 2 Min. frisch
