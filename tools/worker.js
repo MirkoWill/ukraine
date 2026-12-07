@@ -1331,9 +1331,9 @@ const tripOn = (now = Date.now(), pos = null) => now >= TRIP.from && now < TRIP.
 // ---------- Reise-Etappen und aktueller Ort (aus der App) ----------
 const TRIP_CP = ["dep", "kyivArr", "kyivDep", "kamArr", "kamDep", "border", "home"];
 const TRIP_CP_TEXT = {
-  uk: { dep: "🧳 Виїхала з Чернігова", kyivArr: "🏙 Приїхала до Києва", kyivDep: "🚌 Автобус з Києва до Кам'янця-Подільського", kamArr: "🏨 Приїхала до Кам'янця-Подільського", kamDep: "🚗 Виїхала з Кам'янця-Подільського", border: "🛂 Перетнула кордон", home: "🏠 Приїхала до Берліна", now: "📍 Зараз у місті: {c}", obl: "Попередження про тривогу тепер також для: {o}", pre: "📍 Подорож", end: "Попередження про тривогу для подорожі вимкнено.", test: "(ТЕСТ — до понеділка не враховується)" },
-  ru: { dep: "🧳 Выехала из Чернигова", kyivArr: "🏙 Приехала в Киев", kyivDep: "🚌 Автобус из Киева в Каменец-Подольский", kamArr: "🏨 Приехала в Каменец-Подольский", kamDep: "🚗 Выехала из Каменца-Подольского", border: "🛂 Пересекла границу", home: "🏠 Приехала в Берлин", now: "📍 Сейчас в городе: {c}", obl: "Предупреждения о тревоге теперь также для: {o}", pre: "📍 Поездка", end: "Предупреждения о тревоге для поездки выключены.", test: "(ТЕСТ — до понедельника не учитывается)" },
-  de: { dep: "🧳 Abfahrt in Tschernihiw", kyivArr: "🏙 In Kiew angekommen", kyivDep: "🚌 Bus ab Kiew nach Kamjanez-Podilskyj", kamArr: "🏨 In Kamjanez-Podilskyj angekommen", kamDep: "🚗 Weiterfahrt ab Kamjanez-Podilskyj", border: "🛂 Grenze überquert", home: "🏠 In Berlin angekommen", now: "📍 Jetzt in: {c}", obl: "Alarm-Warnungen gelten jetzt auch für: {o}", pre: "📍 Reise", end: "Reise-Warnungen sind jetzt beendet.", test: "(TEST – zählt erst ab Montag)" },
+  uk: { dep: "🧳 Виїхала з Чернігова", kyivArr: "🏙 Приїхала до Києва", kyivDep: "🚌 Автобус з Києва до Кам'янця-Подільського", kamArr: "🏨 Приїхала до Кам'янця-Подільського", kamDep: "🚗 Виїхала з Кам'янця-Подільського", border: "🛂 Перетнула кордон", home: "🏠 Приїхала до Берліна", now: "📍 Зараз у місті: {c}", obl: "Попередження про тривогу тепер для: {o}", pre: "📍 Подорож", end: "Попередження про тривогу для подорожі вимкнено.", test: "(ТЕСТ — до понеділка не враховується)" },
+  ru: { dep: "🧳 Выехала из Чернигова", kyivArr: "🏙 Приехала в Киев", kyivDep: "🚌 Автобус из Киева в Каменец-Подольский", kamArr: "🏨 Приехала в Каменец-Подольский", kamDep: "🚗 Выехала из Каменца-Подольского", border: "🛂 Пересекла границу", home: "🏠 Приехала в Берлин", now: "📍 Сейчас в городе: {c}", obl: "Предупреждения о тревоге теперь для: {o}", pre: "📍 Поездка", end: "Предупреждения о тревоге для поездки выключены.", test: "(ТЕСТ — до понедельника не учитывается)" },
+  de: { dep: "🧳 Abfahrt in Tschernihiw", kyivArr: "🏙 In Kiew angekommen", kyivDep: "🚌 Bus ab Kiew nach Kamjanez-Podilskyj", kamArr: "🏨 In Kamjanez-Podilskyj angekommen", kamDep: "🚗 Weiterfahrt ab Kamjanez-Podilskyj", border: "🛂 Grenze überquert", home: "🏠 In Berlin angekommen", now: "📍 Jetzt in: {c}", obl: "Alarm-Warnungen gelten jetzt für: {o}", pre: "📍 Reise", end: "Reise-Warnungen sind jetzt beendet.", test: "(TEST – zählt erst ab Montag)" },
 };
 for (const l of Object.keys(TRIP_CP_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].tripCp = TRIP_CP_TEXT[l];
 async function nominatim(params) { // OpenStreetMap, Antwort auf Ukrainisch
@@ -1359,10 +1359,10 @@ async function tripReport(env, b) {
   if (!pos.cp && !pos.city && pos.lat === undefined) return null;
   try { // Ort und Oblast bestimmen
     let a = null;
-    if (pos.lat !== undefined) { const j = await nominatim(`reverse?lat=${pos.lat}&lon=${pos.lon}&zoom=10`); a = j && j.address; }
+    if (pos.lat !== undefined) { const j = await nominatim(`reverse?lat=${pos.lat}&lon=${pos.lon}&zoom=14`); a = j && j.address; }
     else if (pos.city) { const j = await nominatim(`search?limit=1&q=${encodeURIComponent(pos.city)}&countrycodes=ua,pl,md,ro,sk,hu,de`); a = j && j[0] && j[0].address; }
     if (a) {
-      pos.place = a.city || a.town || a.village || a.municipality || a.county || null;
+      pos.place = a.city || a.town || a.village || a.hamlet || a.suburb || a.municipality || a.county || null;
       pos.country = a.country_code || null;
       if (a.country_code === "ua") { const st = await stateFor(a.state || a.city); if (st) { pos.stateId = st.id; pos.state = st.name; } }
     }
@@ -1372,7 +1372,10 @@ async function tripReport(env, b) {
   const log = ((prev && prev.log) || []).concat([{ at: now, cp: pos.cp || null, city: pos.city || pos.place || null }]).slice(-20);
   await kv(env).put("trip_pos", JSON.stringify({ ...pos, log }));
   const test = now < TRIP.from, time = kyivTime(new Date(now).toISOString());
-  const leg = pos.done ? null : await legInfo(env, effCp(now >= TRIP.from ? { ...pos, log } : null)).catch(() => null);
+  // doppelt getippt (gleiche Etappe, Stadt oder GPS-Punkt innerhalb von 3 Min.): speichern, aber nicht erneut senden
+  const near = prev && pos.lat !== undefined && prev.lat !== undefined && Math.abs(prev.lat - pos.lat) < 0.03 && Math.abs(prev.lon - pos.lon) < 0.03;
+  if (prev && now - prev.at < 3 * 60e3 && (prev.cp || null) === (pos.cp || null) && (near || (pos.lat === undefined && (prev.city || "") === (pos.city || "")))) return { ...pos, log };
+  const leg = pos.done ? null : await legInfo(env, effCp(now >= TRIP.from ? { ...pos, log } : null), stateKey(pos)).catch(() => null);
   await tgBroadcast(env, (T) => {
     const X = T.tripCp || TRIP_CP_TEXT.uk;
     const what = pos.cp ? X[pos.cp] : X.now.replace("{c}", pos.city || pos.place || "?");
@@ -1407,9 +1410,17 @@ const LEG_TEXT = {
     upd: (t) => `🧭 Reise · Update ${t}`, last: (w, t) => `Letzte Meldung: ${w} (${t})`, none: "Noch keine Etappe gemeldet.",
     todo: "Bei Alarm am Busbahnhof oder an der Haltestelle: in einen Schutzraum, eine Unterführung oder die Metro; im Bus den Anweisungen des Fahrers folgen. Nicht draußen warten." },
 };
-async function legInfo(env, cp) {
-  const keys = LEG[cp || "start"];
+// gemeldete Oblast → Schlüssel der Strecke
+function stateKey(p) {
+  if (!p || !p.stateId) return null;
+  if (p.stateId === "31") return "kyiv";
+  const n = p.state || "";
+  return /Київськ/.test(n) ? "kyivobl" : /Житомир/.test(n) ? "zhytomyr" : /Хмельни/.test(n) ? "khmelnytskyi" : /Тернопіл/.test(n) ? "ternopil" : /Львів/.test(n) ? "lviv" : null;
+}
+async function legInfo(env, cp, here) {
+  let keys = LEG[cp || "start"];
   if (!keys) return null;
+  if (here && keys.includes(here)) keys = keys.slice(keys.indexOf(here)); // schon zurückgelegte Abschnitte weglassen
   let areas = {};
   try { [areas] = await getAreas(); } catch (e) {}
   const st = await kv(env).get("threat3", "json").catch(() => null), wx = await kv(env).get("wx", "json").catch(() => null);
@@ -1473,7 +1484,7 @@ async function tripUpdate(env) {
   if ((await kv(env).get("trip_upd")) === slot) return;
   await kv(env).put("trip_upd", slot);
   const real = pos && pos.at >= TRIP.from ? pos : null; // Tests vor dem Start nicht zeigen
-  const leg = await legInfo(env, effCp(real)).catch(() => null);
+  const leg = await legInfo(env, effCp(real), stateKey(real)).catch(() => null);
   await tgBroadcast(env, (T) => {
     const l = (T.wx && T.wx.l) || "uk", L = LEG_TEXT[l] || LEG_TEXT.uk, X = T.tripCp || TRIP_CP_TEXT.uk;
     const w = real ? (real.cp ? X[real.cp] : X.now.replace("{c}", real.city || real.place || "?")) + (real.cp && (real.city || real.place) ? ` – ${real.city || real.place}` : "") : "";

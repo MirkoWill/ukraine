@@ -1475,7 +1475,8 @@ function renderTrip(){
   $("tripCity").placeholder=U.ph;$("tripCitySend").textContent=U.send;$("tripGps").textContent=U.gps;
   $("tripCitySend").onclick=()=>{const v=$("tripCity").value.trim();if(!v)return;tripSend({city:v});$("tripCity").value=""};
   $("tripGps").onclick=()=>{if(!navigator.geolocation){alert(U.gpsErr);return}
-    navigator.geolocation.getCurrentPosition(p=>tripSend({lat:p.coords.latitude,lon:p.coords.longitude}),()=>alert(U.gpsErr),{enableHighAccuracy:false,timeout:20000,maximumAge:300000})};
+    const b=$("tripGps");if(b.disabled)return;b.disabled=true;b.textContent="⏳ …";const done=()=>{b.disabled=false;b.textContent=U.gps};
+    navigator.geolocation.getCurrentPosition(p=>tripSend({lat:p.coords.latitude,lon:p.coords.longitude}).finally(done),()=>{done();alert(U.gpsErr)},{enableHighAccuracy:false,timeout:20000,maximumAge:300000})};
   if(!$("tripNote").textContent||$("tripNote").dataset.l!==lang){$("tripNote").textContent=U.note+(Date.now()<TRIP_START?" "+U.test:"");$("tripNote").dataset.l=lang}
 }
 // ---------- Rückreise Dezember 2026 (Bus/Auto): Texte ----------
