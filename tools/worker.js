@@ -1331,9 +1331,9 @@ const tripOn = (now = Date.now(), pos = null) => now >= TRIP.from && now < TRIP.
 // ---------- Reise-Etappen und aktueller Ort (aus der App) ----------
 const TRIP_CP = ["dep", "kyivArr", "kyivDep", "kamArr", "kamDep", "border", "home"];
 const TRIP_CP_TEXT = {
-  uk: { dep: "🧳 Виїхала з Чернігова", kyivArr: "🏙 Приїхала до Києва", kyivDep: "🚌 Автобус з Києва до Кам'янця-Подільського", kamArr: "🏨 Приїхала до Кам'янця-Подільського", kamDep: "🚗 Виїхала з Кам'янця-Подільського", border: "🛂 Перетнула кордон", home: "🏠 Приїхала до Берліна", now: "📍 Зараз у місті: {c}", obl: "Попередження про тривогу тепер для: {o}", pre: "📍 Подорож", end: "Попередження про тривогу для подорожі вимкнено.", test: "(ТЕСТ — до понеділка не враховується)" },
-  ru: { dep: "🧳 Выехала из Чернигова", kyivArr: "🏙 Приехала в Киев", kyivDep: "🚌 Автобус из Киева в Каменец-Подольский", kamArr: "🏨 Приехала в Каменец-Подольский", kamDep: "🚗 Выехала из Каменца-Подольского", border: "🛂 Пересекла границу", home: "🏠 Приехала в Берлин", now: "📍 Сейчас в городе: {c}", obl: "Предупреждения о тревоге теперь для: {o}", pre: "📍 Поездка", end: "Предупреждения о тревоге для поездки выключены.", test: "(ТЕСТ — до понедельника не учитывается)" },
-  de: { dep: "🧳 Abfahrt in Tschernihiw", kyivArr: "🏙 In Kiew angekommen", kyivDep: "🚌 Bus ab Kiew nach Kamjanez-Podilskyj", kamArr: "🏨 In Kamjanez-Podilskyj angekommen", kamDep: "🚗 Weiterfahrt ab Kamjanez-Podilskyj", border: "🛂 Grenze überquert", home: "🏠 In Berlin angekommen", now: "📍 Jetzt in: {c}", obl: "Alarm-Warnungen gelten jetzt für: {o}", pre: "📍 Reise", end: "Reise-Warnungen sind jetzt beendet.", test: "(TEST – zählt erst ab Montag)" },
+  uk: { hereOk: "🟢 Тут зараз немає тривоги", herePart: "🟠 Тривога в частині області", hereAl: "🔴 Тут зараз тривога", km: "Ще приблизно {k} км до Кам’янця-Подільського", dep: "🧳 Виїхала з Чернігова", kyivArr: "🏙 Приїхала до Києва", kyivDep: "🚌 Автобус з Києва до Кам'янця-Подільського", kamArr: "🏨 Приїхала до Кам'янця-Подільського", kamDep: "🚗 Виїхала з Кам'янця-Подільського", border: "🛂 Перетнула кордон", home: "🏠 Приїхала до Берліна", now: "📍 Зараз у місті: {c}", obl: "Попередження про тривогу тепер для: {o}", pre: "📍 Подорож", end: "Попередження про тривогу для подорожі вимкнено.", test: "(ТЕСТ — до понеділка не враховується)" },
+  ru: { hereOk: "🟢 Здесь сейчас нет тревоги", herePart: "🟠 Тревога в части области", hereAl: "🔴 Здесь сейчас тревога", km: "Ещё примерно {k} км до Каменца-Подольского", dep: "🧳 Выехала из Чернигова", kyivArr: "🏙 Приехала в Киев", kyivDep: "🚌 Автобус из Киева в Каменец-Подольский", kamArr: "🏨 Приехала в Каменец-Подольский", kamDep: "🚗 Выехала из Каменца-Подольского", border: "🛂 Пересекла границу", home: "🏠 Приехала в Берлин", now: "📍 Сейчас в городе: {c}", obl: "Предупреждения о тревоге теперь для: {o}", pre: "📍 Поездка", end: "Предупреждения о тревоге для поездки выключены.", test: "(ТЕСТ — до понедельника не учитывается)" },
+  de: { hereOk: "🟢 Hier gerade kein Alarm", herePart: "🟠 Alarm in Teilen der Oblast", hereAl: "🔴 Hier gerade Alarm", km: "Noch ca. {k} km bis Kamjanez-Podilskyj", dep: "🧳 Abfahrt in Tschernihiw", kyivArr: "🏙 In Kiew angekommen", kyivDep: "🚌 Bus ab Kiew nach Kamjanez-Podilskyj", kamArr: "🏨 In Kamjanez-Podilskyj angekommen", kamDep: "🚗 Weiterfahrt ab Kamjanez-Podilskyj", border: "🛂 Grenze überquert", home: "🏠 In Berlin angekommen", now: "📍 Jetzt in: {c}", obl: "Alarm-Warnungen gelten jetzt für: {o}", pre: "📍 Reise", end: "Reise-Warnungen sind jetzt beendet.", test: "(TEST – zählt erst ab Montag)" },
 };
 for (const l of Object.keys(TRIP_CP_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].tripCp = TRIP_CP_TEXT[l];
 async function nominatim(params) { // OpenStreetMap, Antwort auf Ukrainisch
@@ -1375,6 +1375,27 @@ async function tripReport(env, b) {
   // doppelt getippt (gleiche Etappe, Stadt oder GPS-Punkt innerhalb von 3 Min.): speichern, aber nicht erneut senden
   const near = prev && pos.lat !== undefined && prev.lat !== undefined && Math.abs(prev.lat - pos.lat) < 0.03 && Math.abs(prev.lon - pos.lon) < 0.03;
   if (prev && now - prev.at < 3 * 60e3 && (prev.cp || null) === (pos.cp || null) && (near || (pos.lat === undefined && (prev.city || "") === (pos.city || "")))) return { ...pos, log };
+  // Standort (GPS oder Stadt): Karte + kurze Zeile, keine Abschnitts-Analyse
+  if (!pos.cp) {
+    let here = null;
+    try { if (pos.stateId) { const [ar] = await getAreas(); const x = pos.stateId === "31" ? ar.kyiv : ar._states && ar._states[pos.stateId]; if (x) here = x.status; } } catch (e) {}
+    const lat = pos.lat !== undefined ? pos.lat : null, lon = pos.lon !== undefined ? pos.lon : null;
+    const cps = log.map((x) => x.cp).filter(Boolean);
+    let km = null;
+    if (lat !== null && !cps.includes("kamArr") && !cps.includes("kamDep")) {
+      const R = Math.PI / 180, dLat = (48.678 - lat) * R, dLon = (26.585 - lon) * R;
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat * R) * Math.cos(48.678 * R) * Math.sin(dLon / 2) ** 2;
+      km = Math.round((2 * 6371 * Math.asin(Math.sqrt(h)) * 1.25) / 10) * 10; // Luftlinie × 1,25 ≈ Straße
+    }
+    for (const c of await tgChats(env)) {
+      const T = TG_TEXT[c.lang] || TG_TEXT.uk, X = T.tripCp || TRIP_CP_TEXT.uk;
+      if (lat !== null) await tgCall(env, "sendLocation", { chat_id: c.id, latitude: lat, longitude: lon }).catch(() => {});
+      const name = [pos.city && pos.place && pos.city !== pos.place ? `${pos.city} (${pos.place})` : pos.place || pos.city, pos.state].filter(Boolean).join(", ");
+      await tgCall(env, "sendMessage", { chat_id: c.id, disable_web_page_preview: true, text: [`${X.pre} · ${time}: ${name || "?"}`,
+        here ? (here === "clear" ? X.hereOk : here === "partial" ? X.herePart : X.hereAl) : "", km ? X.km.replace("{k}", km) : "", test ? X.test : ""].filter(Boolean).join("\n") });
+    }
+    return { ...pos, log };
+  }
   const leg = pos.done ? null : await legInfo(env, effCp(now >= TRIP.from ? { ...pos, log } : null), stateKey(pos)).catch(() => null);
   await tgBroadcast(env, (T) => {
     const X = T.tripCp || TRIP_CP_TEXT.uk;
