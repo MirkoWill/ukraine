@@ -1,12 +1,12 @@
 # Modus der App: Tschernihiw oder Reise
 
-Die App kann zwei Schwerpunkte haben. Jeder Stand ist im Git als **Tag** gesichert, damit er schnell wiederhergestellt werden kann.
+Die App kann zwei Schwerpunkte haben. Jeder Stand ist ein fester Commit auf `main` und kann jederzeit wiederhergestellt werden.
 
-| Tag | Schwerpunkt |
+| Commit | Schwerpunkt |
 |---|---|
-| `stand-tschernihiw` | Live = Lage in Tschernihiw (minütlich), News-Reiter, Reiter „Vor Ort“. Stand vor der Rückreise Dezember 2026. |
-| `stand-reise-vorbereitung` | Wie oben, plus vollständiger Reiter „Reise“ (Etappen, Verhalten bei Alarm, Fahrplan, Packliste, Notrufnummern, Grenze). |
-| `stand-reise-2026-12` | Reise-Modus: Startseite = Reise (Etappen, Alarm an den Reiseorten, Karte mit Route, Glätte, Strecken-Statistik). Tschernihiw-Reiter = Tageszusammenfassung um 8 Uhr mit News. |
+| `1232b7c` (Tschernihiw) | Live = Lage in Tschernihiw (minütlich), News-Reiter, Reiter „Vor Ort“. Stand vor der Rückreise Dezember 2026. |
+| `320da76` (Reise-Vorbereitung) | Wie oben, plus vollständiger Reiter „Reise“ (Etappen, Verhalten bei Alarm, Fahrplan, Packliste, Notrufnummern, Grenze). |
+| `18a9193` (Reise Dezember 2026) | Reise-Modus: Startseite = Reise (Etappen, Alarm an den Reiseorten, Karte mit Route, Glätte, Strecken-Statistik). Tschernihiw-Reiter = Tageszusammenfassung um 8 Uhr mit News. |
 
 ## Was im Reise-Modus anzupassen ist
 
@@ -29,7 +29,7 @@ Nach dem Ende von `TRIP` schaltet der Server von selbst zurück: Tschernihiw-War
 Inhalt eines Stands übernehmen, ohne die Historie zu verlieren (neuer Commit auf `main`):
 
 ```bash
-git checkout stand-tschernihiw -- index.html tools/worker.js
+git checkout 1232b7c -- index.html tools/worker.js
 git commit -m "Zurück zum Tschernihiw-Modus"
 git push origin main
 ```
