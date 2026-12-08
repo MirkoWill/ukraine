@@ -29,6 +29,14 @@ document.documentElement.setAttribute("data-theme",themeNow());
 <style>
 /* Layout: phone-first app shell. Wordmark header, dark slanted hero band with language/size pills,
    four views (Live, Zeiten, Route, Regeln) switched by a fixed bottom tab bar. Light and dark theme (night mode). */
+.cd{text-align:center;padding-top:22px}
+.cdimg{width:170px;height:170px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 10px;box-shadow:0 6px 22px rgba(0,0,0,.18)}
+.cdnum{font-family:var(--f-mark);font-size:3.4rem;line-height:1;color:var(--olive-dark);font-variant-numeric:tabular-nums}
+.cdnum small{font-size:1.3rem;color:var(--muted)}
+.cdlbl{font-weight:700;margin:4px 0 14px}
+.cdbar{position:relative;height:10px;border-radius:6px;background:var(--olive-soft);margin:14px 8px 10px}
+.cdfill{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--olive);width:0;transition:width 1.2s ease}
+.cdbus{position:absolute;top:-17px;left:0;transform:translateX(-50%) scaleX(-1);font-size:1.4rem;transition:left 1.2s ease}
 :root{
   --bg:#f6f6f3; --surface:#ffffff; --ink:#1d2230; --muted:#6a6e72; --line:#e4e4df;
   --olive:#6b7146; --olive-dark:#535833; --olive-soft:#eef0e3; --hero:#3b3f43; --hero-ink:#dfe7b4;
@@ -344,6 +352,13 @@ nav.tabs a[aria-current="page"]{color:var(--olive)}
     <button class="btn" id="refresh" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span data-i="refresh">Aktualisieren</span></button>
   </div>
       <div class="nation high" id="staleBox" hidden><b data-i="staleT"></b><span id="staleText"></span></div>
+  <div class="card cd" id="cdCard" hidden>
+    <img src="img/zuhause.jpg" alt="" class="cdimg" width="170" height="170">
+    <div class="cdnum"><span id="cdKm">–</span><small> km</small></div>
+    <div class="cdlbl" id="cdLbl"></div>
+    <div class="cdbar"><div class="cdfill" id="cdFill"></div><span class="cdbus" id="cdBus">🚌</span></div>
+    <p class="small" id="cdSub"></p>
+  </div>
   <div class="card stripe" id="posCard" hidden><h3 id="posT"></h3><p id="posTxt" style="font-size:1.15rem;font-weight:700;margin:4px 0"></p><p class="small" id="posSub"></p><a class="btn" id="posMap" target="_blank" rel="noopener" hidden></a></div>
   <div class="card" id="homeCard" hidden>
     <h3 id="homeT"></h3>
@@ -1434,6 +1449,7 @@ function mapTrip(kx,ky,cx,cy){
   return g;
 }
 function renderMap(){
+  {const P=TRIP_POS||{};if(P.done||(P.country&&P.country!=="ua")||(P.log||[]).some(x=>x.cp==="border")){if($("mapCard"))$("mapCard").hidden=true;return}}
   const M=LIVE&&LIVE.map;if(!UAMAP||!M){if($("mapCard"))$("mapCard").hidden=true;return}
   const col=s=>s==="full"?"#c8372d":s==="part"?"#eba49c":"#e9e6dc";
   let g="";
@@ -1479,7 +1495,7 @@ function renderPos(){
   const m=Math.max(0,Math.round((Date.now()-P.at)/60000));let km="";
   const cps=(P.log||[]).map(x=>x.cp);
   const toBer=cps.includes("kamDep")&&!cps.includes("home"),toKam=!cps.includes("kamArr")&&!cps.includes("kamDep");
-  if(P.lat&&(toKam||toBer)){const [tl,tn]=toBer?[52.52,13.405]:[48.678,26.585],R=Math.PI/180,a=Math.sin((tl-P.lat)*R/2)**2+Math.cos(P.lat*R)*Math.cos(tl*R)*Math.sin((tn-P.lon)*R/2)**2;km=fmt(toBer?X.kmB:X.km,{k:Math.round(2*6371*Math.asin(Math.sqrt(a))*1.2/10)*10})}
+  if(P.lat&&toKam){const [tl,tn]=toBer?[52.52,13.405]:[48.678,26.585],R=Math.PI/180,a=Math.sin((tl-P.lat)*R/2)**2+Math.cos(P.lat*R)*Math.cos(tl*R)*Math.sin((tn-P.lon)*R/2)**2;km=fmt(toBer?X.kmB:X.km,{k:Math.round(2*6371*Math.asin(Math.sqrt(a))*1.2/10)*10})}
   $("posSub").textContent=[fmt(X.at,{h:localTime(new Date(P.at).toISOString())})+" ("+fmt(X.ago,{m})+")",P.stateStatus?X.al[P.stateStatus]||"":"",km].filter(Boolean).join(" · ");
   const a=$("posMap");a.hidden=!P.lat;if(P.lat){a.href=`https://www.openstreetmap.org/?mlat=${P.lat}&mlon=${P.lon}#map=12/${P.lat}/${P.lon}`;a.textContent=X.map}
 }
@@ -1494,23 +1510,23 @@ const HOME_KM=[
  ["Grenze Krakiwez / Korczowa","Кордон Краковець / Корчова","Граница Краковец / Корчова","ua",80,"M10",110,1,49.955,23.085],
  ["Kraków","Краків","Краков","pl",248,"A4",175,0,50.062,19.938],
  ["Wrocław","Вроцлав","Вроцлав","pl",277,"A4",215,0,51.108,17.038],
- ["Grenze Görlitz","Кордон Ґерліц","Граница Гёрлиц","de",158,"A4",135,1,51.143,15.027],
- ["Berlin","Берлін","Берлин","de",329,"A4 · A13",270,0,52.52,13.405]
+ ["Grenze Olszyna / Forst","Кордон Ольшина / Форст","Граница Ольшина / Форст","de",165,"A4 · A18",140,1,51.62,14.72],
+ ["Berlin","Берлін","Берлин","de",150,"A15 · A13",135,0,52.52,13.405]
 ];
 const HOME_WAIT=4*60; // angenommene Wartezeit an der Grenze UA → PL (üblich 2–8 Std.)
 const HOME_TX={
- de:{noteB:"Uhrzeiten nach Berliner Zeit. Richtwerte für den Bus; bei jedem gesendeten Standort werden die Zeiten ab dort neu berechnet.",from:"Zeiten neu berechnet ab Standort {p}, {d}",fromB:"Zeiten ab Grenzübertritt {d}",t:"🗺 Weiterfahrt nach Berlin",sub:"Fahrzeit Bus ca. {h} Std. + Grenze",dep:"Abfahrt Kamjanez {d} Uhr",start:"Abfahrt noch nicht gemeldet – Zeiten ab jetzt gerechnet",wait:"+ ca. 4 Std. Wartezeit an der Grenze (üblich 2–8 Std.)",past:"vermutlich vorbei",eta:"an ca. {d}",border:"Grenze",
+ de:{cd:"bis nach Hause",cdEta:"Ankunft in Berlin ca. {d}",noteB:"Uhrzeiten nach Berliner Zeit. Richtwerte für den Bus; bei jedem gesendeten Standort werden die Zeiten ab dort neu berechnet.",from:"Zeiten neu berechnet ab Standort {p}, {d}",fromB:"Zeiten ab Grenzübertritt {d}",t:"🗺 Weiterfahrt nach Berlin",sub:"Fahrzeit Bus ca. {h} Std. + Grenze",dep:"Abfahrt Kamjanez {d} Uhr",start:"Abfahrt noch nicht gemeldet – Zeiten ab jetzt gerechnet",wait:"+ ca. 4 Std. Wartezeit an der Grenze (üblich 2–8 Std.)",past:"vermutlich vorbei",eta:"an ca. {d}",border:"Grenze",
   note:"Uhrzeiten nach Kyjiwer Zeit (Berlin 1 Std. früher). Richtwerte für den Bus, die genaue Route des Busses kann abweichen (z. B. Grenzübergang Schehyni/Medyka). Bei jedem gesendeten Standort (GPS oder Stadt an der Strecke) und nach „Grenze überquert“ werden die Zeiten ab dort neu berechnet."},
- uk:{noteB:"Час за Берліном. Орієнтовно для автобуса; після кожного надісланого місця час перераховується звідти.",from:"Час перераховано від місця {p}, {d}",fromB:"Час від перетину кордону {d}",t:"🗺 Дорога до Берліна",sub:"автобусом близько {h} год. + кордон",dep:"Виїзд з Кам’янця о {d}",start:"Виїзд ще не повідомлено – час рахується від зараз",wait:"+ близько 4 год. очікування на кордоні (зазвичай 2–8 год.)",past:"імовірно проїхали",eta:"прибл. о {d}",border:"Кордон",
+ uk:{cd:"до дому",cdEta:"Прибуття до Берліна прибл. {d}",noteB:"Час за Берліном. Орієнтовно для автобуса; після кожного надісланого місця час перераховується звідти.",from:"Час перераховано від місця {p}, {d}",fromB:"Час від перетину кордону {d}",t:"🗺 Дорога до Берліна",sub:"автобусом близько {h} год. + кордон",dep:"Виїзд з Кам’янця о {d}",start:"Виїзд ще не повідомлено – час рахується від зараз",wait:"+ близько 4 год. очікування на кордоні (зазвичай 2–8 год.)",past:"імовірно проїхали",eta:"прибл. о {d}",border:"Кордон",
   note:"Час за Києвом (Берлін на 1 год. раніше). Орієнтовно для автобуса, маршрут може відрізнятися (напр. пункт пропуску Шегині/Медика). Після кожного надісланого місця (GPS або місто на маршруті) і після «Перетнула кордон» час перераховується звідти."},
- ru:{noteB:"Время по Берлину. Ориентировочно для автобуса; после каждого отправленного места время пересчитывается оттуда.",from:"Время пересчитано от места {p}, {d}",fromB:"Время от пересечения границы {d}",t:"🗺 Дорога в Берлин",sub:"автобусом около {h} ч. + граница",dep:"Выезд из Каменца в {d}",start:"Выезд ещё не отмечен – время считается от сейчас",wait:"+ около 4 ч. ожидания на границе (обычно 2–8 ч.)",past:"вероятно проехали",eta:"прибл. в {d}",border:"Граница",
+ ru:{cd:"до дома",cdEta:"Прибытие в Берлин прибл. {d}",noteB:"Время по Берлину. Ориентировочно для автобуса; после каждого отправленного места время пересчитывается оттуда.",from:"Время пересчитано от места {p}, {d}",fromB:"Время от пересечения границы {d}",t:"🗺 Дорога в Берлин",sub:"автобусом около {h} ч. + граница",dep:"Выезд из Каменца в {d}",start:"Выезд ещё не отмечен – время считается от сейчас",wait:"+ около 4 ч. ожидания на границе (обычно 2–8 ч.)",past:"вероятно проехали",eta:"прибл. в {d}",border:"Граница",
   note:"Время по Киеву (Берлин на 1 ч. раньше). Ориентировочно для автобуса, маршрут может отличаться (напр. пункт пропуска Шегини/Медыка). После каждого отправленного места (GPS или город на маршруте) и после «Пересекла границу» время пересчитывается оттуда."}
 };
 function renderHome(){
   const c=$("homeCard");if(!c)return;const P=TRIP_POS||{},X=HOME_TX[lang]||HOME_TX.uk;
   const log=(P.log||[]).filter(x=>x.cp&&x.at>=TRIP_START),at=k=>{const e=log.filter(x=>x.cp===k).pop();return e?e.at:null};
   const kamArr=at("kamArr"),kamDep=at("kamDep"),brd=at("border"),home=at("home");
-  c.hidden=!alivePin()||Date.now()>=TRIP_END||!!home||!(kamArr||kamDep);if(c.hidden)return;
+  c.hidden=!alivePin()||Date.now()>=TRIP_END||!!home||!(kamArr||kamDep);if($("cdCard"))$("cdCard").hidden=true;if(c.hidden)return;
   const K=HOME_KM,li=lang==="uk"?1:lang==="ru"?2:0,bIdx=K.findIndex(r=>r[7]);
   const loc={uk:"uk-UA",ru:"ru-RU",de:"de-DE"}[lang]||"uk-UA",kd=ms=>new Date(ms).toLocaleDateString("sv-SE",{timeZone:"Europe/Kyiv"});
   let tz="Europe/Kyiv"; // nach der Grenze: Berliner Zeit
@@ -1532,6 +1548,7 @@ function renderHome(){
   const bDone=!!brd||a.s>bIdx||(a.s===bIdx&&a.f>0);
   if(bDone)tz="Europe/Berlin";
   let t=a.t,cum=0,mins=0;
+  const cumAt=[];K.reduce((x,r,i)=>(cumAt[i]=x+r[4]),0);
   const rows=K.map((r,i)=>{cum+=r[4];mins+=r[6];
     if(i>a.s){t+=(i===a.s+1?(1-a.f):1)*r[6]*60e3;if(i===bIdx+1&&!bDone)t+=HOME_WAIT*60e3}
     const dur=r[6]?`${Math.floor(r[6]/60)}:${String(r[6]%60).padStart(2,"0")} h`:"";
@@ -1543,6 +1560,14 @@ function renderHome(){
   $("homeT").textContent=X.t;$("homeKm").textContent="≈ "+cum.toLocaleString("de-DE")+" km";
   const basis=a.src==="gps"?fmt(X.from,{p:P.city||P.place||"GPS",d:fmtT(a.t)}):a.src==="brd"?fmt(X.fromB,{d:fmtT(a.t)}):"";
   $("homeSub").textContent=fmt(X.sub,{h:Math.round(mins/60)})+(basis?" · "+basis:"");$("homeList").innerHTML=rows.join("");$("homeNote").textContent=bDone?X.noteB:X.note;
+  // Countdown bis nach Hause
+  const tot=cumAt[K.length-1],done=a.s>=K.length-1?tot:cumAt[a.s]+a.f*K[a.s+1][4],left=Math.max(0,Math.round(tot-done)),pct=Math.min(100,Math.max(0,done/tot*100));
+  $("cdCard").hidden=false;$("cdLbl").textContent=X.cd;
+  $("cdSub").textContent=[fmt(X.cdEta,{d:fmtT(t)}),basis].filter(Boolean).join(" · ");
+  $("cdFill").style.width=pct+"%";$("cdBus").style.left=pct+"%";
+  const el=$("cdKm");let from=+(store.get("cdKm")||left);if(!(from>=left))from=left;store.set("cdKm",String(left));
+  if(from===left||matchMedia("(prefers-reduced-motion: reduce)").matches){el.textContent=left.toLocaleString("de-DE");return}
+  const t0=performance.now(),D=1500;const step=n=>{const k=Math.min(1,(n-t0)/D),e=1-Math.pow(1-k,3);el.textContent=Math.round(from+(left-from)*e).toLocaleString("de-DE");if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step);
 }
 function renderTrip(){
   try{renderPos()}catch(e){}
