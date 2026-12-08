@@ -901,6 +901,9 @@ function takePost(st, kind, p) {
   st.ev.push([p.at, c]);
 }
 const THREAT_BACK = KEEP_DAYS * DAY;
+// Lagebericht zum Strom („знеструмлені через пошкодження внаслідок атак“) ohne neuen Treffer = kein Einschlag
+const PWRSTAT_RE = /електропостачан|знеструмлен|відновлен\S* (живлен|електро)|енергосистем|енергетичн\S* (компан|інфраструктур)|графік\S* відключ/i;
+const STRIKE_NOW_RE = /вибух|влучанн|прил[еі]т|уламк|падіння|пожеж|загин|поранен|постражд/i;
 const RETRO_RE = /(^|[\s«"(])(учора|вчора|минулої доби|за минулу добу|напередодні|протягом (минулої )?доби|за добу)(?![а-яіїєґ])/i;
 async function updateThreat(env, force) {
   const st = (await kv(env).get("threat3", "json")) || { ev: [], keys: [], nights: {}, last: {}, back: {}, done: {} };
@@ -1007,6 +1010,12 @@ async function updateThreat(env, force) {
     st.city = (st.city || []).map((c) => (c.k === "impact" && AID_RE.test(c.x) ? { ...c, k: "info" } : c));
     st.fixAid = true; changed = true;
   }
+  if (!st.fixPwr) { // Stadtrat 8.12. 12:59 UTC: Lagebericht Stromausfall wurde als Einschlag gezählt
+    const T0 = Date.parse("2026-12-08T12:59:19Z");
+    st.ev = st.ev.filter(([t, k]) => !((k === "cityHit" || k === "cityHurt") && Math.abs(t - T0) < 2 * 60e3));
+    st.city = (st.city || []).map((c) => (c.k === "impact" && PWRSTAT_RE.test(c.x) && !STRIKE_NOW_RE.test(c.x) ? { ...c, k: "info" } : c));
+    st.fixPwr = true; changed = true;
+  }
   if (!st.fixRetro) { // Rückblick der Gebietsverwaltung 6.12. 07:01 UTC wurde als neuer Treffer gezählt
     const T0 = Date.parse("2026-12-06T07:01:29Z");
     if (st.ev.some(([t, k]) => k === "cityHurt" && Math.abs(t - T0) < 2 * 60e3)) {
@@ -1075,7 +1084,7 @@ function cityItems(text, src) {
 function takeCity(st, src, p) {
   st.city = st.city || [];
   if (Date.now() - p.at > DAY) return false;
-  const its = cityItems(p.text, src).map((it) => (RETRO_RE.test(p.text) && (it.k === "impact" || it.k === "boom") ? { ...it, k: "info" } : it)); // Rückblick = kein neuer Treffer
+  const its = cityItems(p.text, src).map((it) => ((RETRO_RE.test(p.text) || (PWRSTAT_RE.test(p.text) && !STRIKE_NOW_RE.test(p.text))) && (it.k === "impact" || it.k === "boom") ? { ...it, k: "info" } : it)); // Rückblick = kein neuer Treffer
   const old = st.city.find((c) => c.id === src + p.id);
   if (old) { // schon erfasst; nur neu einordnen, wenn die Erkennung inzwischen „Einschlag“ statt „Strom“ ergibt
     if (!((old.k === "power" || old.k === "info") && its[0] && its[0].k === "impact")) return false;
