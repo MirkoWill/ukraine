@@ -345,6 +345,12 @@ nav.tabs a[aria-current="page"]{color:var(--olive)}
   </div>
       <div class="nation high" id="staleBox" hidden><b data-i="staleT"></b><span id="staleText"></span></div>
   <div class="card stripe" id="posCard" hidden><h3 id="posT"></h3><p id="posTxt" style="font-size:1.15rem;font-weight:700;margin:4px 0"></p><p class="small" id="posSub"></p><a class="btn" id="posMap" target="_blank" rel="noopener" hidden></a></div>
+  <div class="card" id="homeCard" hidden>
+    <h3 id="homeT"></h3>
+    <div class="kmhead"><span class="big-num" id="homeKm"></span><span class="muted small" id="homeSub"></span></div>
+    <div class="list" id="homeList"></div>
+    <p class="small muted" id="homeNote"></p>
+  </div>
   <div class="card" id="tripCard" hidden>
     <h3 id="tripT"></h3>
     <p class="small" id="tripLast"></p>
@@ -1461,9 +1467,9 @@ async function tripSend(body){
   try{const r=await fetch(WORKER+"/trip",{method:"POST",headers:{"x-token":alivePin(),"content-type":"application/json"},body:JSON.stringify(body)});
     if(!r.ok)throw 0;TRIP_POS=await r.json();renderTrip();$("tripNote").textContent=U.sent;}catch(e){alert(U.err)}
 }
-const POS_TX={de:{t:"📍 Wo ist Tetiana?",at:"gemeldet um {h}",ago:"vor {m} Min.",km:"noch ca. {k} km bis Kamjanez-Podilskyj",map:"Auf der Karte öffnen",al:{clear:"🟢 dort kein Alarm",partial:"🟠 Alarm in Teilen der Oblast",alert:"🔴 dort Alarm"}},
- uk:{t:"📍 Де Тетяна?",at:"повідомлено о {h}",ago:"{m} хв. тому",km:"ще приблизно {k} км до Кам’янця-Подільського",map:"Відкрити на карті",al:{clear:"🟢 там немає тривоги",partial:"🟠 тривога в частині області",alert:"🔴 там тривога"}},
- ru:{t:"📍 Где Татьяна?",at:"сообщено в {h}",ago:"{m} мин. назад",km:"ещё примерно {k} км до Каменца-Подольского",map:"Открыть на карте",al:{clear:"🟢 там нет тревоги",partial:"🟠 тревога в части области",alert:"🔴 там тревога"}}};
+const POS_TX={de:{kmB:"noch ca. {k} km bis Berlin",t:"📍 Wo ist Tetiana?",at:"gemeldet um {h}",ago:"vor {m} Min.",km:"noch ca. {k} km bis Kamjanez-Podilskyj",map:"Auf der Karte öffnen",al:{clear:"🟢 dort kein Alarm",partial:"🟠 Alarm in Teilen der Oblast",alert:"🔴 dort Alarm"}},
+ uk:{kmB:"ще приблизно {k} км до Берліна",t:"📍 Де Тетяна?",at:"повідомлено о {h}",ago:"{m} хв. тому",km:"ще приблизно {k} км до Кам’янця-Подільського",map:"Відкрити на карті",al:{clear:"🟢 там немає тривоги",partial:"🟠 тривога в частині області",alert:"🔴 там тривога"}},
+ ru:{kmB:"ещё примерно {k} км до Берлина",t:"📍 Где Татьяна?",at:"сообщено в {h}",ago:"{m} мин. назад",km:"ещё примерно {k} км до Каменца-Подольского",map:"Открыть на карте",al:{clear:"🟢 там нет тревоги",partial:"🟠 тревога в части области",alert:"🔴 там тревога"}}};
 function renderPos(){
   const c=$("posCard");if(!c)return;const P=TRIP_POS||{},X=POS_TX[lang]||POS_TX.uk;
   const real=P.at&&P.at>=TRIP_START&&!P.done&&(P.place||P.city||P.lat);
@@ -1472,12 +1478,54 @@ function renderPos(){
   $("posTxt").textContent=[P.city&&P.place&&P.city!==P.place?P.city+" ("+P.place+")":P.place||P.city,P.state].filter(Boolean).join(", ")||"GPS";
   const m=Math.max(0,Math.round((Date.now()-P.at)/60000));let km="";
   const cps=(P.log||[]).map(x=>x.cp);
-  if(P.lat&&!cps.includes("kamArr")&&!cps.includes("kamDep")){const R=Math.PI/180,a=Math.sin((48.678-P.lat)*R/2)**2+Math.cos(P.lat*R)*Math.cos(48.678*R)*Math.sin((26.585-P.lon)*R/2)**2;km=fmt(X.km,{k:Math.round(2*6371*Math.asin(Math.sqrt(a))*1.25/10)*10})}
+  const toBer=cps.includes("kamDep")&&!cps.includes("home"),toKam=!cps.includes("kamArr")&&!cps.includes("kamDep");
+  if(P.lat&&(toKam||toBer)){const [tl,tn]=toBer?[52.52,13.405]:[48.678,26.585],R=Math.PI/180,a=Math.sin((tl-P.lat)*R/2)**2+Math.cos(P.lat*R)*Math.cos(tl*R)*Math.sin((tn-P.lon)*R/2)**2;km=fmt(toBer?X.kmB:X.km,{k:Math.round(2*6371*Math.asin(Math.sqrt(a))*1.2/10)*10})}
   $("posSub").textContent=[fmt(X.at,{h:localTime(new Date(P.at).toISOString())})+" ("+fmt(X.ago,{m})+")",P.stateStatus?X.al[P.stateStatus]||"":"",km].filter(Boolean).join(" · ");
   const a=$("posMap");a.hidden=!P.lat;if(P.lat){a.href=`https://www.openstreetmap.org/?mlat=${P.lat}&mlon=${P.lon}#map=12/${P.lat}/${P.lon}`;a.textContent=X.map}
 }
+// ---------- Weiterfahrt Kamjanez → Berlin: Stationen, km, Fahrzeit, Ankunft ----------
+// [de, uk, ru, Land, km ab vorigem Ort, Straße, Minuten Bus, Grenze]; Bus ≈ PKW-Zeit × 1,25 inkl. Pausen
+const HOME_KM=[
+ ["Kamjanez-Podilskyj","Кам’янець-Подільський","Каменец-Подольский","ua",0,"",0],
+ ["Ternopil","Тернопіль","Тернополь","ua",160,"H18",210],
+ ["Lwiw","Львів","Львов","ua",127,"M09",150],
+ ["Grenze Krakiwez / Korczowa","Кордон Краковець / Корчова","Граница Краковец / Корчова","ua",80,"M10",110,1],
+ ["Kraków","Краків","Краков","pl",248,"A4",175],
+ ["Wrocław","Вроцлав","Вроцлав","pl",277,"A4",215],
+ ["Grenze Görlitz","Кордон Ґерліц","Граница Гёрлиц","de",158,"A4",135,1],
+ ["Berlin","Берлін","Берлин","de",329,"A4 · A13",270]
+];
+const HOME_WAIT=4*60; // angenommene Wartezeit an der Grenze UA → PL (üblich 2–8 Std.)
+const HOME_TX={
+ de:{t:"🗺 Weiterfahrt nach Berlin",sub:"Fahrzeit Bus ca. {h} Std. + Grenze",dep:"Abfahrt Kamjanez {d} Uhr",start:"Abfahrt noch nicht gemeldet – Zeiten ab jetzt gerechnet",wait:"+ ca. 4 Std. Wartezeit an der Grenze (üblich 2–8 Std.)",past:"vermutlich vorbei",eta:"an ca. {d}",border:"Grenze",
+  note:"Uhrzeiten nach Kyjiwer Zeit (Berlin 1 Std. früher). Richtwerte für den Bus, die genaue Route des Busses kann abweichen (z. B. Grenzübergang Schehyni/Medyka). Nach der Meldung „Grenze überquert“ werden die Zeiten ab dann neu gerechnet."},
+ uk:{t:"🗺 Дорога до Берліна",sub:"автобусом близько {h} год. + кордон",dep:"Виїзд з Кам’янця о {d}",start:"Виїзд ще не повідомлено – час рахується від зараз",wait:"+ близько 4 год. очікування на кордоні (зазвичай 2–8 год.)",past:"імовірно проїхали",eta:"прибл. о {d}",border:"Кордон",
+  note:"Час за Києвом (Берлін на 1 год. раніше). Орієнтовно для автобуса, маршрут може відрізнятися (напр. пункт пропуску Шегині/Медика). Після «Перетнула кордон» час перераховується від цього моменту."},
+ ru:{t:"🗺 Дорога в Берлин",sub:"автобусом около {h} ч. + граница",dep:"Выезд из Каменца в {d}",start:"Выезд ещё не отмечен – время считается от сейчас",wait:"+ около 4 ч. ожидания на границе (обычно 2–8 ч.)",past:"вероятно проехали",eta:"прибл. в {d}",border:"Граница",
+  note:"Время по Киеву (Берлин на 1 ч. раньше). Ориентировочно для автобуса, маршрут может отличаться (напр. пункт пропуска Шегини/Медыка). После «Пересекла границу» время пересчитывается от этого момента."}
+};
+function renderHome(){
+  const c=$("homeCard");if(!c)return;const P=TRIP_POS||{},X=HOME_TX[lang]||HOME_TX.uk;
+  const log=(P.log||[]).filter(x=>x.cp&&x.at>=TRIP_START),at=k=>{const e=log.filter(x=>x.cp===k).pop();return e?e.at:null};
+  const kamArr=at("kamArr"),kamDep=at("kamDep"),brd=at("border"),home=at("home");
+  c.hidden=!alivePin()||Date.now()>=TRIP_END||!!home||!(kamArr||kamDep);if(c.hidden)return;
+  const li=lang==="uk"?1:lang==="ru"?2:0,bIdx=HOME_KM.findIndex(r=>r[7]);
+  let t=kamDep||Date.now(),cum=0,mins=0;
+  const loc={uk:"uk-UA",ru:"ru-RU",de:"de-DE"}[lang]||"uk-UA",kd=ms=>new Date(ms).toLocaleDateString("sv-SE",{timeZone:"Europe/Kyiv"});
+  const fmtT=ms=>{const s=localTime(new Date(ms).toISOString());return kd(ms)===kd(Date.now())?s:new Date(ms).toLocaleDateString(loc,{weekday:"short",timeZone:"Europe/Kyiv"})+" "+s};
+  const rows=HOME_KM.map((r,i)=>{cum+=r[4];mins+=r[6];t+=r[6]*60e3;
+    if(i===bIdx+1)t=brd?brd+r[6]*60e3:t+HOME_WAIT*60e3; // nach der UA-Grenze: Wartezeit oder gemeldete Überquerung
+    const dur=r[6]?`${Math.floor(r[6]/60)}:${String(r[6]%60).padStart(2,"0")} h`:"";
+    const past=i>0&&t<Date.now();
+    const when=i===0?(kamDep?fmt(X.dep,{d:fmtT(kamDep)}):X.start):(past?"✓ "+X.past+" · ":"")+fmt(X.eta,{d:fmtT(t)});
+    const sub=[i?`+${r[4]} km · ${r[5]} · ${dur}`:"",when,i===bIdx?X.wait:""].filter(Boolean).join(" · ");
+    return `<div class="row${r[7]?" border":""}"${past?' style="opacity:.55"':""}><span class="km">${cum.toLocaleString("de-DE")} km</span><div class="grow"><div class="name">${r[li]}</div><div class="sub">${sub}</div></div><span class="cc ${r[3]}">${r[3].toUpperCase()}</span></div>`});
+  $("homeT").textContent=X.t;$("homeKm").textContent="≈ "+cum.toLocaleString("de-DE")+" km";
+  $("homeSub").textContent=fmt(X.sub,{h:Math.round(mins/60)});$("homeList").innerHTML=rows.join("");$("homeNote").textContent=X.note;
+}
 function renderTrip(){
   try{renderPos()}catch(e){}
+  try{renderHome()}catch(e){}
   const c=$("tripCard");if(!c)return;const U=TRIP_UI[lang]||TRIP_UI.uk,P=TRIP_POS||{};
   const show=!!alivePin()&&Date.now()<TRIP_END&&!(P.done&&P.at>=TRIP_START&&Date.now()-P.at>12*3600e3);
   c.hidden=!show;if($("tripLinkBox")){$("tripLinkBox").hidden=!show;$("tripLink").textContent=(ROUTE_TX[lang]||ROUTE_TX.uk).link}
