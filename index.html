@@ -974,7 +974,7 @@ function newsTime(iso){if(!iso)return "";const d=new Date(iso),today=new Date().
 let DAILY=null;
 let IN_DAILY=false;function withDaily(fn){const L=LIVE;if(DAILY&&DAILY.live)LIVE=DAILY.live;IN_DAILY=true;try{fn()}finally{LIVE=L;IN_DAILY=false}}
 async function loadNews(force){
-  if(!force&&NEWS&&Date.now()-newsAt<10*60e3){renderNews();return}
+  if(!force&&NEWS&&Date.now()-newsAt<(DAILY&&DAILY.attack?90e3:10*60e3)){renderNews();return} // Großangriff: alle 1½ Min. neu laden
   try{const r=await fetch(WORKER+"/daily?lang="+(lang==="de"?"de":"uk"),{cache:"no-store"});const d=await r.json();if(!d.news)throw 0;DAILY=d;NEWS=d.news;newsAt=Date.now();
     try{localStorage.setItem("newsCache_"+(lang==="de"?"de":"uk"),JSON.stringify(NEWS))}catch(e){}}catch(e){NEWS=NEWS||{error:true}}
   renderNews();
@@ -1696,7 +1696,8 @@ function renderWx(){
   const WEST={krakow:6,wroclaw:7,forst:8,berlin:9},show=k=>k==="pos"||(ab?k in WEST&&WEST[k]>HOME_S:!(k in WEST)&&k!=="chernihiv_city"&&!(dep?["kyiv","zhytomyr","vinnytsia","khmelnytskyi"]:["frankivsk","lviv"]).includes(k));
   $("wxList").innerHTML=Object.entries(WX.places).filter(([k])=>show(k)).sort(([a],[b])=>(a==="pos"?-1:0)-(b==="pos"?-1:0)).map(([k,p])=>{
     const nm=k==="pos"?"📍 "+(p.name||""):U.name[k]||k;
-    const S=p.s||p,tm=x=>ab?new Date(x).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Berlin"}):localTime(new Date(x).toISOString());
+    const S=p.s||p,tz=ab?"Europe/Berlin":"Europe/Kyiv",lc={uk:"uk-UA",ru:"ru-RU",de:"de-DE"}[lang]||"uk-UA",dd=x=>new Date(x).toLocaleDateString("sv-SE",{timeZone:tz}),
+      tm=x=>(dd(x)!==dd(Date.now())?new Date(x).toLocaleDateString(lc,{weekday:"short",timeZone:tz})+" ":"")+new Date(x).toLocaleTimeString(lc,{hour:"2-digit",minute:"2-digit",timeZone:tz});
     let what=(S.lvl?U.lvl[S.lvl]+" – "+(U.kind[S.kind]||""):U.none)+" ("+U.soon+")";
     if(p.lvl>S.lvl)what+=" · "+fmt(U.later,{l:U.lvl[p.lvl],k:U.kind[p.kind]||"",t:tm(p.from)});
     const tmp=p.tmin!==null&&p.tmin!==undefined?fmt(U.tmp,{a:num(p.tmin),b:num(p.tmax)}):"";

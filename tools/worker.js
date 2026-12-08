@@ -2033,15 +2033,20 @@ async function liveData(env) {
 // Tschernihiw-Reiter und Zahlen: einmal täglich (08:00 Kyjiw) eingefrorene Zusammenfassung
 async function dailySnap(env, force) {
   const [kd, kt] = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).split(" ");
-  if (!force && (kt < "08:00" || (await kv(env).get("dsnap_day")) === kd)) return null;
+  const daily = kt >= "08:00" && (await kv(env).get("dsnap_day")) !== kd;
+  // Großangriff (angekündigt oder läuft): Zusammenfassung alle 2 Min. neu, wie früher die News
+  const aa = await kv(env).get("airAlert", "json").catch(() => null), tf = await kv(env).get("threatForecast", "json").catch(() => null);
+  const attack = !!((aa && aa.rank > 0 && Date.now() - aa.at < 12 * 3600e3) || (tf && Date.now() - tf.at < 6 * 3600e3));
+  const old = !daily && !force ? await kv(env).get("dsnap", "json").catch(() => null) : null;
+  if (!force && !daily && !(attack && (!old || Date.now() - Date.parse(old.at) >= 2 * 60e3))) return null;
   const live = await liveData(env);
   if (live.error) return null;
   delete live.trip; delete live.wx;
   const news = { uk: await getNews("uk", env, null), de: await getNews("de", env, null) };
-  const stats = await buildStats(env);
-  const snap = { at: new Date().toISOString(), live, news, stats };
+  const stats = daily || force || !old ? await buildStats(env) : old.stats; // Statistik nur einmal täglich
+  const snap = { at: new Date().toISOString(), live, news, stats, attack };
   await kv(env).put("dsnap", JSON.stringify(snap));
-  await kv(env).put("dsnap_day", kd);
+  if (daily) await kv(env).put("dsnap_day", kd);
   return snap;
 }
 export default {
@@ -2059,7 +2064,7 @@ export default {
       const lang = new URL(request.url).searchParams.get("lang") === "de" ? "de" : "uk";
       const sn = (await kv(env).get("dsnap", "json")) || (await dailySnap(env, true));
       if (!sn) return json({ error: "Noch keine Zusammenfassung" }, 503);
-      return json({ at: sn.at, live: sn.live, news: sn.news[lang] }, 200, { "cache-control": "public, max-age=300" });
+      return json({ at: sn.at, live: sn.live, news: sn.news[lang], attack: !!sn.attack }, 200, { "cache-control": `public, max-age=${sn.attack ? 60 : 300}` });
     }
     if (path === "/news") {
       const lang = new URL(request.url).searchParams.get("lang");
