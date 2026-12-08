@@ -36,6 +36,8 @@ document.documentElement.setAttribute("data-theme",themeNow());
 .cdpos{display:inline-block;margin:2px 0 12px;padding:6px 14px;border-radius:999px;background:var(--olive-soft);color:var(--ink);font-weight:700;text-decoration:none}
 .cdpos small{font-weight:400;color:var(--muted)}
 #cdGpsSlot .btn{width:100%;margin:4px 0 10px;font-size:1.05rem;padding:14px}
+/* nach der Grenze: nur noch Countdown, Etappen und Melden */
+body.abroad #staleBox,body.abroad #aliveCard,body.abroad #tpCard,body.abroad #mapCard,body.abroad #wxCard,body.abroad #rsCard,body.abroad #bdCard,body.abroad #liveMore,body.abroad #posCard{display:none!important}
 .cdlbl{font-weight:700;margin:4px 0 14px}
 .cdbar{position:relative;height:10px;border-radius:6px;background:var(--olive-soft);margin:14px 8px 10px}
 .cdfill{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--olive);width:0;transition:width 1.2s ease}
@@ -405,7 +407,7 @@ nav.tabs a[aria-current="page"]{color:var(--olive)}
     <p class="small" id="rsSum"></p>
     <p class="small muted" id="rsNote"></p>
   </div>
-  <div class="card">
+  <div class="card" id="bdCard">
     <h3 id="bdT"></h3>
     <p id="bdBody"></p>
   </div>
@@ -1531,7 +1533,7 @@ function renderHome(){
   const c=$("homeCard");if(!c)return;const P=TRIP_POS||{},X=HOME_TX[lang]||HOME_TX.uk;
   const log=(P.log||[]).filter(x=>x.cp&&x.at>=TRIP_START),at=k=>{const e=log.filter(x=>x.cp===k).pop();return e?e.at:null};
   const kamArr=at("kamArr"),kamDep=at("kamDep"),brd=at("border"),home=at("home");
-  c.hidden=!alivePin()||Date.now()>=TRIP_END||!!home||!(kamArr||kamDep);if($("cdCard"))$("cdCard").hidden=true;
+  c.hidden=!alivePin()||Date.now()>=TRIP_END||!!home||!(kamArr||kamDep);if($("cdCard"))$("cdCard").hidden=true;document.body.classList.remove("abroad");
   if(c.hidden){const g=$("tripGps"),n=$("tripNote");if(g&&n&&g.parentNode!==n.parentNode)n.parentNode.insertBefore(g,n);return}
   const K=HOME_KM,li=lang==="uk"?1:lang==="ru"?2:0,bIdx=K.findIndex(r=>r[7]);
   const loc={uk:"uk-UA",ru:"ru-RU",de:"de-DE"}[lang]||"uk-UA",kd=ms=>new Date(ms).toLocaleDateString("sv-SE",{timeZone:"Europe/Kyiv"});
@@ -1553,6 +1555,7 @@ function renderHome(){
   }
   const bDone=!!brd||a.s>bIdx||(a.s===bIdx&&a.f>0);
   if(bDone)tz="Europe/Berlin";
+  document.body.classList.toggle("abroad",bDone);
   let t=a.t,cum=0,mins=0;
   const cumAt=[];K.reduce((x,r,i)=>(cumAt[i]=x+r[4]),0);
   const rows=K.map((r,i)=>{cum+=r[4];mins+=r[6];
