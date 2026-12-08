@@ -1647,14 +1647,15 @@ const WX_TEXT = {
     warn: "🧊 Glätte auf den Straßen", line: (p, l, k, f, t) => `• ${p}: Gefahr ${l} – ${k}, ${f}–${t}`, todo: "Bus/Auto: mehr Zeit einplanen, Vorsicht an Haltestellen und Stufen, Schuhe mit Profil. Verspätungen sind normal.", brief: (l, k, f, t) => `🧊 Glätte: Gefahr ${l} – ${k} (${f}–${t}).` },
 };
 for (const l of Object.keys(WX_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].wx = WX_TEXT[l];
-const WX_NAME = { uk: { zhytomyr: "Житомир", vinnytsia: "Вінниця", khmelnytskyi: "Хмельницький" }, ru: { zhytomyr: "Житомир", vinnytsia: "Винница", khmelnytskyi: "Хмельницкий" }, de: { zhytomyr: "Schytomyr", vinnytsia: "Winnyzja", khmelnytskyi: "Chmelnyzkyj" } };
+const WX_NAME = { uk: { ternopil: "Тернопіль", lviv: "Львів", zhytomyr: "Житомир", vinnytsia: "Вінниця", khmelnytskyi: "Хмельницький" }, ru: { ternopil: "Тернополь", lviv: "Львов", zhytomyr: "Житомир", vinnytsia: "Винница", khmelnytskyi: "Хмельницкий" }, de: { ternopil: "Ternopil", lviv: "Lwiw", zhytomyr: "Schytomyr", vinnytsia: "Winnyzja", khmelnytskyi: "Chmelnyzkyj" } };
 const wxPlaceName = (l, k, P) => k === "pos" ? P.name : (TRIP_TEXT[l] || TRIP_TEXT.uk).place[k] || WX_NAME[l][k] || k;
 // während der Reise: Warnung, wenn irgendwo auf der Strecke Glätte „hoch“ droht; je Tag einmal, erneut nur bei höherer Stufe
 async function wxAlert(env, wx) {
   if (!wx || !env.TG_TOKEN) return;
   const pos = await kv(env).get("trip_pos", "json").catch(() => null);
   if (!tripOn(Date.now(), pos)) return;
-  const bad = Object.entries(wx.places).map(([k, p]) => [k, { ...(p.s || p), name: p.name }]).filter(([, p]) => p.lvl >= 2); // nur die nächsten 6 Std.
+  const ahead = ((pos && pos.log) || []).some((x) => x.cp === "kamDep") ? ["kamianets", "ternopil", "lviv", "pos"] : ["chernihiv_city", "kyiv", "zhytomyr", "vinnytsia", "khmelnytskyi", "kamianets", "pos"];
+  const bad = Object.entries(wx.places).filter(([k]) => ahead.includes(k)).map(([k, p]) => [k, { ...(p.s || p), name: p.name }]).filter(([, p]) => p.lvl >= 2); // nur die nächsten 6 Std.
   if (!bad.length) return;
   const max = Math.max(...bad.map(([, p]) => p.lvl)), day = kyivDay(Date.now());
   const prev = (await kv(env).get("wx_sent", "json").catch(() => null)) || {};
