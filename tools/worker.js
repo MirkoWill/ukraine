@@ -1572,7 +1572,7 @@ async function tripTest(env, chat) {
 
 
 // ---- Wetter: Straßenglätte an den Orten der Reise (Open-Meteo, Ersatz: MET Norway) ----
-const WX_PLACES = { chernihiv_city: [51.494, 31.294], kyiv: [50.45, 30.523], zhytomyr: [50.254, 28.658], vinnytsia: [49.233, 28.468], khmelnytskyi: [49.422, 26.987], kamianets: [48.678, 26.585] };
+const WX_PLACES = { chernihiv_city: [51.494, 31.294], kyiv: [50.45, 30.523], zhytomyr: [50.254, 28.658], vinnytsia: [49.233, 28.468], khmelnytskyi: [49.422, 26.987], kamianets: [48.678, 26.585], ternopil: [49.553, 25.594], lviv: [49.842, 24.031] };
 const WX_SNOW = new Set([71, 73, 75, 77, 85, 86]), WX_FRZ = new Set([56, 57, 66, 67]);
 // eine Stunde → [Stufe 0–3, Art]; wet = Niederschlag in den 6 Std. davor (mm)
 function iceHour(h, wet) {
