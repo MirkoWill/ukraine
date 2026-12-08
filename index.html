@@ -1484,44 +1484,61 @@ function renderPos(){
   const a=$("posMap");a.hidden=!P.lat;if(P.lat){a.href=`https://www.openstreetmap.org/?mlat=${P.lat}&mlon=${P.lon}#map=12/${P.lat}/${P.lon}`;a.textContent=X.map}
 }
 // ---------- Weiterfahrt Kamjanez → Berlin: Stationen, km, Fahrzeit, Ankunft ----------
-// [de, uk, ru, Land, km ab vorigem Ort, Straße, Minuten Bus, Grenze]; Bus ≈ PKW-Zeit × 1,25 inkl. Pausen
+// [de, uk, ru, Land, km ab vorigem Ort, Straße, Minuten Bus, Grenze 0/1, lat, lon]; Bus ≈ PKW-Zeit × 1,25 inkl. Pausen
 const HOME_KM=[
- ["Kamjanez-Podilskyj","Кам’янець-Подільський","Каменец-Подольский","ua",0,"",0],
- ["Ternopil","Тернопіль","Тернополь","ua",160,"H18",210],
- ["Lwiw","Львів","Львов","ua",127,"M09",150],
- ["Grenze Krakiwez / Korczowa","Кордон Краковець / Корчова","Граница Краковец / Корчова","ua",80,"M10",110,1],
- ["Kraków","Краків","Краков","pl",248,"A4",175],
- ["Wrocław","Вроцлав","Вроцлав","pl",277,"A4",215],
- ["Grenze Görlitz","Кордон Ґерліц","Граница Гёрлиц","de",158,"A4",135,1],
- ["Berlin","Берлін","Берлин","de",329,"A4 · A13",270]
+ ["Kamjanez-Podilskyj","Кам’янець-Подільський","Каменец-Подольский","ua",0,"",0,0,48.678,26.585],
+ ["Ternopil","Тернопіль","Тернополь","ua",160,"H18",210,0,49.553,25.594],
+ ["Lwiw","Львів","Львов","ua",127,"M09",150,0,49.842,24.031],
+ ["Grenze Krakiwez / Korczowa","Кордон Краковець / Корчова","Граница Краковец / Корчова","ua",80,"M10",110,1,49.955,23.085],
+ ["Kraków","Краків","Краков","pl",248,"A4",175,0,50.062,19.938],
+ ["Wrocław","Вроцлав","Вроцлав","pl",277,"A4",215,0,51.108,17.038],
+ ["Grenze Görlitz","Кордон Ґерліц","Граница Гёрлиц","de",158,"A4",135,1,51.143,15.027],
+ ["Berlin","Берлін","Берлин","de",329,"A4 · A13",270,0,52.52,13.405]
 ];
 const HOME_WAIT=4*60; // angenommene Wartezeit an der Grenze UA → PL (üblich 2–8 Std.)
 const HOME_TX={
- de:{t:"🗺 Weiterfahrt nach Berlin",sub:"Fahrzeit Bus ca. {h} Std. + Grenze",dep:"Abfahrt Kamjanez {d} Uhr",start:"Abfahrt noch nicht gemeldet – Zeiten ab jetzt gerechnet",wait:"+ ca. 4 Std. Wartezeit an der Grenze (üblich 2–8 Std.)",past:"vermutlich vorbei",eta:"an ca. {d}",border:"Grenze",
-  note:"Uhrzeiten nach Kyjiwer Zeit (Berlin 1 Std. früher). Richtwerte für den Bus, die genaue Route des Busses kann abweichen (z. B. Grenzübergang Schehyni/Medyka). Nach der Meldung „Grenze überquert“ werden die Zeiten ab dann neu gerechnet."},
- uk:{t:"🗺 Дорога до Берліна",sub:"автобусом близько {h} год. + кордон",dep:"Виїзд з Кам’янця о {d}",start:"Виїзд ще не повідомлено – час рахується від зараз",wait:"+ близько 4 год. очікування на кордоні (зазвичай 2–8 год.)",past:"імовірно проїхали",eta:"прибл. о {d}",border:"Кордон",
-  note:"Час за Києвом (Берлін на 1 год. раніше). Орієнтовно для автобуса, маршрут може відрізнятися (напр. пункт пропуску Шегині/Медика). Після «Перетнула кордон» час перераховується від цього моменту."},
- ru:{t:"🗺 Дорога в Берлин",sub:"автобусом около {h} ч. + граница",dep:"Выезд из Каменца в {d}",start:"Выезд ещё не отмечен – время считается от сейчас",wait:"+ около 4 ч. ожидания на границе (обычно 2–8 ч.)",past:"вероятно проехали",eta:"прибл. в {d}",border:"Граница",
-  note:"Время по Киеву (Берлин на 1 ч. раньше). Ориентировочно для автобуса, маршрут может отличаться (напр. пункт пропуска Шегини/Медыка). После «Пересекла границу» время пересчитывается от этого момента."}
+ de:{from:"Zeiten neu berechnet ab Standort {p}, {d}",fromB:"Zeiten ab Grenzübertritt {d}",t:"🗺 Weiterfahrt nach Berlin",sub:"Fahrzeit Bus ca. {h} Std. + Grenze",dep:"Abfahrt Kamjanez {d} Uhr",start:"Abfahrt noch nicht gemeldet – Zeiten ab jetzt gerechnet",wait:"+ ca. 4 Std. Wartezeit an der Grenze (üblich 2–8 Std.)",past:"vermutlich vorbei",eta:"an ca. {d}",border:"Grenze",
+  note:"Uhrzeiten nach Kyjiwer Zeit (Berlin 1 Std. früher). Richtwerte für den Bus, die genaue Route des Busses kann abweichen (z. B. Grenzübergang Schehyni/Medyka). Bei jedem gesendeten Standort (GPS oder Stadt an der Strecke) und nach „Grenze überquert“ werden die Zeiten ab dort neu berechnet."},
+ uk:{from:"Час перераховано від місця {p}, {d}",fromB:"Час від перетину кордону {d}",t:"🗺 Дорога до Берліна",sub:"автобусом близько {h} год. + кордон",dep:"Виїзд з Кам’янця о {d}",start:"Виїзд ще не повідомлено – час рахується від зараз",wait:"+ близько 4 год. очікування на кордоні (зазвичай 2–8 год.)",past:"імовірно проїхали",eta:"прибл. о {d}",border:"Кордон",
+  note:"Час за Києвом (Берлін на 1 год. раніше). Орієнтовно для автобуса, маршрут може відрізнятися (напр. пункт пропуску Шегині/Медика). Після кожного надісланого місця (GPS або місто на маршруті) і після «Перетнула кордон» час перераховується звідти."},
+ ru:{from:"Время пересчитано от места {p}, {d}",fromB:"Время от пересечения границы {d}",t:"🗺 Дорога в Берлин",sub:"автобусом около {h} ч. + граница",dep:"Выезд из Каменца в {d}",start:"Выезд ещё не отмечен – время считается от сейчас",wait:"+ около 4 ч. ожидания на границе (обычно 2–8 ч.)",past:"вероятно проехали",eta:"прибл. в {d}",border:"Граница",
+  note:"Время по Киеву (Берлин на 1 ч. раньше). Ориентировочно для автобуса, маршрут может отличаться (напр. пункт пропуска Шегини/Медыка). После каждого отправленного места (GPS или город на маршруте) и после «Пересекла границу» время пересчитывается оттуда."}
 };
 function renderHome(){
   const c=$("homeCard");if(!c)return;const P=TRIP_POS||{},X=HOME_TX[lang]||HOME_TX.uk;
   const log=(P.log||[]).filter(x=>x.cp&&x.at>=TRIP_START),at=k=>{const e=log.filter(x=>x.cp===k).pop();return e?e.at:null};
   const kamArr=at("kamArr"),kamDep=at("kamDep"),brd=at("border"),home=at("home");
   c.hidden=!alivePin()||Date.now()>=TRIP_END||!!home||!(kamArr||kamDep);if(c.hidden)return;
-  const li=lang==="uk"?1:lang==="ru"?2:0,bIdx=HOME_KM.findIndex(r=>r[7]);
-  let t=kamDep||Date.now(),cum=0,mins=0;
+  const K=HOME_KM,li=lang==="uk"?1:lang==="ru"?2:0,bIdx=K.findIndex(r=>r[7]);
   const loc={uk:"uk-UA",ru:"ru-RU",de:"de-DE"}[lang]||"uk-UA",kd=ms=>new Date(ms).toLocaleDateString("sv-SE",{timeZone:"Europe/Kyiv"});
   const fmtT=ms=>{const s=localTime(new Date(ms).toISOString());return kd(ms)===kd(Date.now())?s:new Date(ms).toLocaleDateString(loc,{weekday:"short",timeZone:"Europe/Kyiv"})+" "+s};
-  const rows=HOME_KM.map((r,i)=>{cum+=r[4];mins+=r[6];t+=r[6]*60e3;
-    if(i===bIdx+1)t=brd?brd+r[6]*60e3:t+HOME_WAIT*60e3; // nach der UA-Grenze: Wartezeit oder gemeldete Überquerung
+  // Ausgangspunkt der Rechnung: der jüngste bekannte Punkt (Abfahrt, Grenze, GPS-Standort, Stadt = Station)
+  let a={t:kamDep||Date.now(),s:0,f:0,src:kamDep?"dep":"now"};
+  if(brd&&brd>=a.t)a={t:brd,s:bIdx,f:0,src:"brd"};
+  if(kamDep&&P.at&&P.at>a.t&&!P.cp){
+    if(P.lat){ // auf die Route projizieren: nächster Abschnitt, Anteil f
+      const cx=Math.cos(P.lat*Math.PI/180);let best=null;
+      for(let i=0;i<K.length-1;i++){const [y1,x1]=[K[i][8],K[i][9]*cx],[y2,x2]=[K[i+1][8],K[i+1][9]*cx],py=P.lat,px=P.lon*cx;
+        const dy=y2-y1,dx=x2-x1,f=Math.max(0,Math.min(1,((py-y1)*dy+(px-x1)*dx)/(dy*dy+dx*dx))),d=Math.hypot(py-(y1+f*dy),px-(x1+f*dx));
+        if(!best||d<best.d)best={s:i,f,d}}
+      if(best.f>0.97){best.s++;best.f=0}
+      if(best.s<K.length-1)a={t:P.at,s:best.s,f:best.f,src:"gps"};
+    }else{const w=`${P.city||""} ${P.place||""}`.toLowerCase(),i=K.findIndex(r=>[r[0],r[1],r[2]].some(n=>w.includes(n.toLowerCase().replace(/^(grenze|кордон|граница) /,"").split(" /")[0])));
+      if(i>0&&i>=a.s)a={t:P.at,s:i,f:0,src:"gps"}}
+  }
+  const bDone=!!brd||a.s>bIdx||(a.s===bIdx&&a.f>0);
+  let t=a.t,cum=0,mins=0;
+  const rows=K.map((r,i)=>{cum+=r[4];mins+=r[6];
+    if(i>a.s){t+=(i===a.s+1?(1-a.f):1)*r[6]*60e3;if(i===bIdx+1&&!bDone)t+=HOME_WAIT*60e3}
     const dur=r[6]?`${Math.floor(r[6]/60)}:${String(r[6]%60).padStart(2,"0")} h`:"";
-    const past=i>0&&t<Date.now();
-    const when=i===0?(kamDep?fmt(X.dep,{d:fmtT(kamDep)}):X.start):(past?"✓ "+X.past+" · ":"")+fmt(X.eta,{d:fmtT(t)});
-    const sub=[i?`+${r[4]} km · ${r[5]} · ${dur}`:"",when,i===bIdx?X.wait:""].filter(Boolean).join(" · ");
-    return `<div class="row${r[7]?" border":""}"${past?' style="opacity:.55"':""}><span class="km">${cum.toLocaleString("de-DE")} km</span><div class="grow"><div class="name">${r[li]}</div><div class="sub">${sub}</div></div><span class="cc ${r[3]}">${r[3].toUpperCase()}</span></div>`});
+    const past=i>0&&(i<=a.s||t<Date.now()-15*60e3);
+    const when=i===0?(kamDep?fmt(X.dep,{d:fmtT(kamDep)}):X.start):past?"✓ "+X.past:fmt(X.eta,{d:fmtT(t)});
+    const sub=[i?`+${r[4]} km · ${r[5]} · ${dur}`:"",when,i===bIdx&&!bDone?X.wait:""].filter(Boolean).join(" · ");
+    const here=a.src!=="dep"&&a.src!=="now"&&i===a.s+1?` style="border-left:3px solid var(--accent,#c5c97a);padding-left:6px"`:past?' style="opacity:.55"':"";
+    return `<div class="row${r[7]?" border":""}"${here}><span class="km">${cum.toLocaleString("de-DE")} km</span><div class="grow"><div class="name">${r[li]}</div><div class="sub">${sub}</div></div><span class="cc ${r[3]}">${r[3].toUpperCase()}</span></div>`});
   $("homeT").textContent=X.t;$("homeKm").textContent="≈ "+cum.toLocaleString("de-DE")+" km";
-  $("homeSub").textContent=fmt(X.sub,{h:Math.round(mins/60)});$("homeList").innerHTML=rows.join("");$("homeNote").textContent=X.note;
+  const basis=a.src==="gps"?fmt(X.from,{p:P.city||P.place||"GPS",d:fmtT(a.t)}):a.src==="brd"?fmt(X.fromB,{d:fmtT(a.t)}):"";
+  $("homeSub").textContent=fmt(X.sub,{h:Math.round(mins/60)})+(basis?" · "+basis:"");$("homeList").innerHTML=rows.join("");$("homeNote").textContent=X.note;
 }
 function renderTrip(){
   try{renderPos()}catch(e){}
