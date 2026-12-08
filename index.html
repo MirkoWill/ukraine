@@ -35,6 +35,7 @@ document.documentElement.setAttribute("data-theme",themeNow());
 .cdnum small{font-size:1.3rem;color:var(--muted)}
 .cdpos{display:inline-block;margin:2px 0 12px;padding:6px 14px;border-radius:999px;background:var(--olive-soft);color:var(--ink);font-weight:700;text-decoration:none}
 .cdpos small{font-weight:400;color:var(--muted)}
+#cdGpsSlot .btn{width:100%;margin:4px 0 10px;font-size:1.05rem;padding:14px}
 .cdlbl{font-weight:700;margin:4px 0 14px}
 .cdbar{position:relative;height:10px;border-radius:6px;background:var(--olive-soft);margin:14px 8px 10px}
 .cdfill{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--olive);width:0;transition:width 1.2s ease}
@@ -356,6 +357,7 @@ nav.tabs a[aria-current="page"]{color:var(--olive)}
       <div class="nation high" id="staleBox" hidden><b data-i="staleT"></b><span id="staleText"></span></div>
   <div class="card cd" id="cdCard" hidden>
     <img src="img/zuhause.jpg" alt="" class="cdimg" width="170" height="170">
+    <div id="cdGpsSlot"></div>
     <a class="cdpos" id="cdPos" target="_blank" rel="noopener" hidden></a>
     <div class="cdnum"><span id="cdKm">–</span><small> km</small></div>
     <div class="cdlbl" id="cdLbl"></div>
@@ -1529,7 +1531,8 @@ function renderHome(){
   const c=$("homeCard");if(!c)return;const P=TRIP_POS||{},X=HOME_TX[lang]||HOME_TX.uk;
   const log=(P.log||[]).filter(x=>x.cp&&x.at>=TRIP_START),at=k=>{const e=log.filter(x=>x.cp===k).pop();return e?e.at:null};
   const kamArr=at("kamArr"),kamDep=at("kamDep"),brd=at("border"),home=at("home");
-  c.hidden=!alivePin()||Date.now()>=TRIP_END||!!home||!(kamArr||kamDep);if($("cdCard"))$("cdCard").hidden=true;if(c.hidden)return;
+  c.hidden=!alivePin()||Date.now()>=TRIP_END||!!home||!(kamArr||kamDep);if($("cdCard"))$("cdCard").hidden=true;
+  if(c.hidden){const g=$("tripGps"),n=$("tripNote");if(g&&n&&g.parentNode!==n.parentNode)n.parentNode.insertBefore(g,n);return}
   const K=HOME_KM,li=lang==="uk"?1:lang==="ru"?2:0,bIdx=K.findIndex(r=>r[7]);
   const loc={uk:"uk-UA",ru:"ru-RU",de:"de-DE"}[lang]||"uk-UA",kd=ms=>new Date(ms).toLocaleDateString("sv-SE",{timeZone:"Europe/Kyiv"});
   let tz="Europe/Kyiv"; // nach der Grenze: Berliner Zeit
@@ -1566,6 +1569,9 @@ function renderHome(){
   // Countdown bis nach Hause
   const tot=cumAt[K.length-1],done=a.s>=K.length-1?tot:cumAt[a.s]+a.f*K[a.s+1][4],left=Math.max(0,Math.round(tot-done)),pct=Math.min(100,Math.max(0,done/tot*100));
   $("cdCard").hidden=false;$("cdLbl").textContent=X.cd;
+  { // GPS-Knopf direkt unter das Zielbild holen (zurück in die Etappen-Karte, wenn der Countdown aus ist)
+    const g=$("tripGps"),slot=$("cdGpsSlot");if(g&&slot&&g.parentNode!==slot)slot.appendChild(g);
+    if(g)g.hidden=false; }
   { // ihr letzter Standort direkt unter dem Bild; ersetzt dann die Karte „Wo ist Tetiana?“
     const cp=$("cdPos"),nm=P.city&&P.place&&P.city!==P.place?P.city+" ("+P.place+")":P.place||P.city,has=P.at&&P.at>=TRIP_START&&!P.cp&&(nm||P.lat);
     cp.hidden=!has;if($("posCard"))$("posCard").hidden=!!has||$("posCard").hidden;
