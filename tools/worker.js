@@ -1641,7 +1641,7 @@ async function wxMet(p) {
 async function refreshWx(env, force) {
   const old = await kv(env).get("wx", "json").catch(() => null);
   const now = Date.now();
-  if (!force && old && now - old.at < 30 * 60e3 && Object.values(old.places || {}).every((p) => p.s) && Object.keys(WX_PLACES).every((k) => old.places[k])) return old;
+  if (!force && old && old.v === 2 && now - old.at < 30 * 60e3 && Object.values(old.places || {}).every((p) => p.s) && Object.keys(WX_PLACES).every((k) => old.places[k])) return old;
   const pos = await kv(env).get("trip_pos", "json").catch(() => null);
   const keys = Object.keys(WX_PLACES), pts = keys.map((k) => WX_PLACES[k]);
   if (pos && pos.lat && pos.lon && now < TRIP.to && !((pos.log || []).some((x) => x.cp === "home"))) { keys.push("pos"); pts.push([+pos.lat, +pos.lon]); }
@@ -1668,7 +1668,7 @@ async function refreshWx(env, force) {
       if (P.lvl < L) Object.assign(P, { lvl: L, kind: "dwd", from, to });
     } catch (e) {}
   }
-  const wx = { at: now, src, places };
+  const wx = { at: now, src, places, v: 2 };
   await kv(env).put("wx", JSON.stringify(wx));
   return wx;
 }
