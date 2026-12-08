@@ -970,7 +970,7 @@ function newsTime(iso){if(!iso)return "";const d=new Date(iso),today=new Date().
   return (today?"":d.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",timeZone:"Europe/Kyiv"})+" ")+localTime(iso)}
 // Tschernihiw-Reiter: Tageszusammenfassung (einmal täglich um 8 Uhr eingefroren)
 let DAILY=null;
-function withDaily(fn){const L=LIVE;if(DAILY&&DAILY.live)LIVE=DAILY.live;try{fn()}finally{LIVE=L}}
+let IN_DAILY=false;function withDaily(fn){const L=LIVE;if(DAILY&&DAILY.live)LIVE=DAILY.live;IN_DAILY=true;try{fn()}finally{LIVE=L;IN_DAILY=false}}
 async function loadNews(force){
   if(!force&&NEWS&&Date.now()-newsAt<10*60e3){renderNews();return}
   try{const r=await fetch(WORKER+"/daily?lang="+(lang==="de"?"de":"uk"),{cache:"no-store"});const d=await r.json();if(!d.news)throw 0;DAILY=d;NEWS=d.news;newsAt=Date.now();
@@ -1780,7 +1780,7 @@ function renderWarn(){
     $(ti).textContent=t("airT")[ph];$(x).textContent=fmt(t("airX")[ph],{s:localTime(air?air.since:w)})+dl;$(li).innerHTML=list;}
   // Daten veraltet? (Lagebild soll jede Minute/alle 5 Min. erneuert werden)
   const age=th&&th.at?Math.round((Date.now()-Date.parse(th.at))/6e4):null;
-  if($("staleBox")){$("staleBox").hidden=!(age!==null&&age>12);if(age>12)$("staleText").textContent=fmt(t("staleX"),{m:age})}
+  if($("staleBox")&&!IN_DAILY){$("staleBox").hidden=!(age!==null&&age>12);if(age>12)$("staleText").textContent=fmt(t("staleX"),{m:age})}
 }
 // Landesweite Lage: Hinweis oben ab 14 Oblasten (gelb) bzw. 18 (rot), Zeile in „Umgebung jetzt“
 function renderNation(){
