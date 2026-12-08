@@ -35,3 +35,12 @@ git push origin main
 ```
 
 Der Server wird automatisch neu eingespielt (Workflow „Worker einspielen“), die Seite über GitHub Pages.
+
+## Ruhemodus (ab 8.12.2026, Tetiana in Berlin)
+
+`tools/worker.js`: `const QUIET = true;`
+
+- Telegram/Push zu Tschernihiw nur noch bei Großangriffen: Ausblick „Großangriff wahrscheinlich“ (höchstens 1× am Tag) und akute Phasen (Bomber in der Luft, Raketenstarts, Raketen/Ballistik Richtung Norden) samt Entwarnung.
+- Entfallen: Abend-/Morgen-Lage, Meldungen bei Stufe 4/5, 2-Minuten-Updates, Alarm-Push bei Alarm in Tschernihiw, tägliche Push-Zusammenfassung.
+- Tageszusammenfassung im Reiter „Tschernihiw“ und Statistik: weiter einmal täglich um 8:00 Kyjiw (= 7:00 Berlin).
+- Volle Begleitung wieder einschalten: `QUIET = false`, committen, pushen (Workflow spielt den Worker ein).

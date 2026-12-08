@@ -42,6 +42,11 @@ const BUSY_ABOVE = 10.7;
 const KEEP_DAYS = 14, BASE_DAYS = 7, BASE_MIN_DAYS = 3;
 const DAY = 24 * 3600 * 1000;
 const SITE = "https://mirkowill.github.io/ukraine/";
+// Ruhemodus (seit 8.12.2026, Tetiana wieder in Berlin): Telegram/Push zu Tschernihiw nur noch bei Großangriffen
+// (angekündigt: Ausblick „Großangriff wahrscheinlich“; läuft: Bomber/Raketenstarts). Keine Abend-/Morgen-Lage,
+// keine Stufen- und Alarm-Meldungen, keine 2-Min.-Updates. Tageszusammenfassung/Statistik weiter um 8:00 Kyjiw (= 7:00 Berlin).
+// Zurück auf volle Begleitung: QUIET = false.
+const QUIET = true;
 
 // Stadt Tschernihiw: Gemeinde 1591 liegt im Bezirk 140, der in der Oblast 25 liegt.
 // Ein Alarm für eines dieser drei Gebiete gilt auch für die Stadt.
@@ -1390,7 +1395,8 @@ async function tripReport(env, b) {
   const dup = prev && now - prev.at < 3 * 60e3 && (prev.cp || null) === (pos.cp || null) && (near || (pos.lat === undefined && (prev.city || "") === (pos.city || "")));
   const log = dup ? prev.log || [] : ((prev && prev.log) || []).concat([{ at: now, cp: pos.cp || null, city: pos.city || pos.place || null }]).slice(-80);
   await kv(env).put("trip_pos", JSON.stringify({ ...pos, log }));
-  const test = now < TRIP.from, time = kyivTime(new Date(now).toISOString());
+  const test = now < TRIP.from, abroad = pos.country && pos.country !== "ua";
+  const time = abroad ? new Date(now).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : kyivTime(new Date(now).toISOString());
   if (dup) return { ...pos, log };
   // Standort (GPS oder Stadt): Karte + kurze Zeile, keine Abschnitts-Analyse
   if (!pos.cp) {
@@ -1716,6 +1722,7 @@ async function threatAlert(env, th, st) {
       await tgBroadcast(env, (T) => [T.fc, T.fcBody, `${T.app}: ${SITE}#news`].join("\n"));
     }
   }
+  if (QUIET) return; // nur Großangriffe (oben), keine Stufen-Meldungen
   const prev = (await kv(env).get("threatAlert", "json")) || { level: 0, at: 0 };
   // Stufe aus den Ereignissen (die akute Luftlage meldet airAlert selbst)
   const L = th.levelBase;
@@ -2175,7 +2182,7 @@ export default {
     if (!kv(env)) return;
     // Reise: ist Tetiana aus Tschernihiw weg, keine Tschernihiw-Warnungen (nur noch ihre Region, siehe tripTick)
     const tRegion = tripRegion(await kv(env).get("trip_pos", "json").catch(() => null)), away = !!(tRegion && !tRegion.home);
-    if (transition && !away) {
+    if (transition && !away && !QUIET) {
       await kv(env).put("event", JSON.stringify({ kind: transition, at: new Date().toISOString(), scope: areas.chernihiv_city.scope || null }));
       await pushAll(env);
     }
@@ -2195,7 +2202,7 @@ export default {
       await tripUpdate(env).catch(() => {});
       ctx.waitUntil(dailySnap(env).catch(() => {}));
       await wxAlert(env, wx).catch(() => {});
-      if (th && !away) await airDigest(env, st, th.air).catch(() => {});
+      if (th && !away && !QUIET) await airDigest(env, st, th.air).catch(() => {});
       // News vorbereiten: jede Minute eine Sprache, also jede Sprache alle 2 Min. frisch
       ctx.waitUntil(refreshNews(env, new Date().getUTCMinutes() % 2 ? "de" : "uk").catch(() => {}));
       if (th && th.ready && new Date().getUTCMinutes() < 5) await snapshot(env, th, areas._nation || null, areas.chernihiv_city.status === "alert");
@@ -2203,7 +2210,7 @@ export default {
       const [kd, kt] = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).split(" ");
       // Fenster 2 Std.: fällt eine Minute aus, versucht es die nächste. Erst nach Erfolg als erledigt markieren.
       for (const [kind, from, to] of [["eve", "20:00", "22:00"], ["morn", "08:00", "10:00"]]) {
-        if (th && th.ready && kt >= from && kt < to && (await kv(env).get("brief_" + kind)) !== kd) {
+        if (!QUIET && th && th.ready && kt >= from && kt < to && (await kv(env).get("brief_" + kind)) !== kd) {
           try { await tgBriefing(env, th, hh, kind, st); await kv(env).put("brief_" + kind, kd); }
           catch (e) { // höchstens 3 Versuche, damit niemand doppelte Nachrichten bekommt
             const fk = "brief_err_" + kind, f = String((await kv(env).get(fk)) || "");
@@ -2222,7 +2229,7 @@ export default {
       await kv(env).put("dailySent", day);
       const sum = last24(await readHist(env));
       await kv(env).put("daily", JSON.stringify({ kind: "daily", at: new Date().toISOString(), ...(sum || {}) }));
-      await pushAll(env, (s) => s.daily);
+      if (!QUIET) await pushAll(env, (s) => s.daily);
     }
   },
 };
