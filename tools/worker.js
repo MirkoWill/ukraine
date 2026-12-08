@@ -1572,7 +1572,7 @@ async function tripTest(env, chat) {
 
 
 // ---- Wetter: Straßenglätte an den Orten der Reise (Open-Meteo, Ersatz: MET Norway) ----
-const WX_PLACES = { chernihiv_city: [51.494, 31.294], kyiv: [50.45, 30.523], zhytomyr: [50.254, 28.658], vinnytsia: [49.233, 28.468], khmelnytskyi: [49.422, 26.987], kamianets: [48.678, 26.585], ternopil: [49.553, 25.594], lviv: [49.842, 24.031] };
+const WX_PLACES = { chernihiv_city: [51.494, 31.294], kyiv: [50.45, 30.523], zhytomyr: [50.254, 28.658], vinnytsia: [49.233, 28.468], khmelnytskyi: [49.422, 26.987], kamianets: [48.678, 26.585], frankivsk: [48.922, 24.711], lviv: [49.842, 24.031] };
 const WX_SNOW = new Set([71, 73, 75, 77, 85, 86]), WX_FRZ = new Set([56, 57, 66, 67]);
 // eine Stunde → [Stufe 0–3, Art]; wet = Niederschlag in den 6 Std. davor (mm)
 function iceHour(h, wet) {
@@ -1624,7 +1624,7 @@ async function wxMet(p) {
 async function refreshWx(env, force) {
   const old = await kv(env).get("wx", "json").catch(() => null);
   const now = Date.now();
-  if (!force && old && now - old.at < 30 * 60e3 && Object.values(old.places || {}).every((p) => p.s)) return old;
+  if (!force && old && now - old.at < 30 * 60e3 && Object.values(old.places || {}).every((p) => p.s) && Object.keys(WX_PLACES).every((k) => old.places[k])) return old;
   const pos = await kv(env).get("trip_pos", "json").catch(() => null);
   const keys = Object.keys(WX_PLACES), pts = keys.map((k) => WX_PLACES[k]);
   if (pos && pos.lat && pos.lon && tripOn(now, pos)) { keys.push("pos"); pts.push([+pos.lat, +pos.lon]); }
@@ -1647,14 +1647,14 @@ const WX_TEXT = {
     warn: "🧊 Glätte auf den Straßen", line: (p, l, k, f, t) => `• ${p}: Gefahr ${l} – ${k}, ${f}–${t}`, todo: "Bus/Auto: mehr Zeit einplanen, Vorsicht an Haltestellen und Stufen, Schuhe mit Profil. Verspätungen sind normal.", brief: (l, k, f, t) => `🧊 Glätte: Gefahr ${l} – ${k} (${f}–${t}).` },
 };
 for (const l of Object.keys(WX_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].wx = WX_TEXT[l];
-const WX_NAME = { uk: { ternopil: "Тернопіль", lviv: "Львів", zhytomyr: "Житомир", vinnytsia: "Вінниця", khmelnytskyi: "Хмельницький" }, ru: { ternopil: "Тернополь", lviv: "Львов", zhytomyr: "Житомир", vinnytsia: "Винница", khmelnytskyi: "Хмельницкий" }, de: { ternopil: "Ternopil", lviv: "Lwiw", zhytomyr: "Schytomyr", vinnytsia: "Winnyzja", khmelnytskyi: "Chmelnyzkyj" } };
+const WX_NAME = { uk: { frankivsk: "Івано-Франківськ", lviv: "Львів", zhytomyr: "Житомир", vinnytsia: "Вінниця", khmelnytskyi: "Хмельницький" }, ru: { frankivsk: "Ивано-Франковск", lviv: "Львов", zhytomyr: "Житомир", vinnytsia: "Винница", khmelnytskyi: "Хмельницкий" }, de: { frankivsk: "Iwano-Frankiwsk", lviv: "Lwiw", zhytomyr: "Schytomyr", vinnytsia: "Winnyzja", khmelnytskyi: "Chmelnyzkyj" } };
 const wxPlaceName = (l, k, P) => k === "pos" ? P.name : (TRIP_TEXT[l] || TRIP_TEXT.uk).place[k] || WX_NAME[l][k] || k;
 // während der Reise: Warnung, wenn irgendwo auf der Strecke Glätte „hoch“ droht; je Tag einmal, erneut nur bei höherer Stufe
 async function wxAlert(env, wx) {
   if (!wx || !env.TG_TOKEN) return;
   const pos = await kv(env).get("trip_pos", "json").catch(() => null);
   if (!tripOn(Date.now(), pos)) return;
-  const ahead = ((pos && pos.log) || []).some((x) => x.cp === "kamDep") ? ["kamianets", "ternopil", "lviv", "pos"] : ["chernihiv_city", "kyiv", "zhytomyr", "vinnytsia", "khmelnytskyi", "kamianets", "pos"];
+  const ahead = ((pos && pos.log) || []).some((x) => x.cp === "kamDep") ? ["kamianets", "frankivsk", "lviv", "pos"] : ["chernihiv_city", "kyiv", "zhytomyr", "vinnytsia", "khmelnytskyi", "kamianets", "pos"];
   const bad = Object.entries(wx.places).filter(([k]) => ahead.includes(k)).map(([k, p]) => [k, { ...(p.s || p), name: p.name }]).filter(([, p]) => p.lvl >= 2); // nur die nächsten 6 Std.
   if (!bad.length) return;
   const max = Math.max(...bad.map(([, p]) => p.lvl)), day = kyivDay(Date.now());

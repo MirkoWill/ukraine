@@ -1487,8 +1487,10 @@ function renderPos(){
 // [de, uk, ru, Land, km ab vorigem Ort, Straße, Minuten Bus, Grenze 0/1, lat, lon]; Bus ≈ PKW-Zeit × 1,25 inkl. Pausen
 const HOME_KM=[
  ["Kamjanez-Podilskyj","Кам’янець-Подільський","Каменец-Подольский","ua",0,"",0,0,48.678,26.585],
- ["Ternopil","Тернопіль","Тернополь","ua",160,"H18",210,0,49.553,25.594],
- ["Lwiw","Львів","Львов","ua",127,"M09",150,0,49.842,24.031],
+ ["Czernowitz","Чернівці","Черновцы","ua",85,"H03",110,0,48.292,25.936],
+ ["Sniatyn","Снятин","Снятын","ua",50,"H10",70,0,48.446,25.566],
+ ["Iwano-Frankiwsk","Івано-Франківськ","Ивано-Франковск","ua",95,"H10",130,0,48.922,24.711],
+ ["Lwiw","Львів","Львов","ua",135,"H09",170,0,49.842,24.031],
  ["Grenze Krakiwez / Korczowa","Кордон Краковець / Корчова","Граница Краковец / Корчова","ua",80,"M10",110,1,49.955,23.085],
  ["Kraków","Краків","Краков","pl",248,"A4",175,0,50.062,19.938],
  ["Wrocław","Вроцлав","Вроцлав","pl",277,"A4",215,0,51.108,17.038],
@@ -1605,13 +1607,13 @@ const TRAVEL_TX={
 };
 const WX_UI={
  de:{soon:"nächste 6 Std.",later:"später {l} – {k}, ab {t}",t:"🧊 Straßenglätte",none:"keine Glätte erwartet",lvl:["","Glätte möglich","Glätte hoch","Glätte sehr hoch"],kind:{frz:"Eisregen",rainFrz:"Regen bei Frost – Glatteis",snow:"Schnee / Schneematsch",wetFrz:"überfrierende Nässe",frost:"Reifglätte"},tmp:"{a} bis {b} °C",
-  name:{ternopil:"Ternopil",lviv:"Lwiw",chernihiv_city:"Tschernihiw",kyiv:"Kyjiw",zhytomyr:"Schytomyr",vinnytsia:"Winnyzja",khmelnytskyi:"Chmelnyzkyj",kamianets:"Kamjanez-Podilskyj"},
+  name:{frankivsk:"Iwano-Frankiwsk",lviv:"Lwiw",chernihiv_city:"Tschernihiw",kyiv:"Kyjiw",zhytomyr:"Schytomyr",vinnytsia:"Winnyzja",khmelnytskyi:"Chmelnyzkyj",kamianets:"Kamjanez-Podilskyj"},
   note:"Wettermodell (Open-Meteo / MET Norway), alle 30 Min. neu. Der Straßenzustand vor Ort kann abweichen. Bei hoher Gefahr: mehr Zeit einplanen, Vorsicht an Haltestellen und Stufen, Verspätungen sind normal."},
  uk:{soon:"наступні 6 год.",later:"пізніше {l} – {k}, з {t}",t:"🧊 Ожеледиця",none:"ожеледиці не очікується",lvl:["","можлива ожеледиця","ожеледиця: висока небезпека","ожеледиця: дуже висока небезпека"],kind:{frz:"крижаний дощ",rainFrz:"дощ при морозі",snow:"сніг / сніжна каша",wetFrz:"мокра дорога замерзає",frost:"іній"},tmp:"від {a} до {b} °C",
-  name:{ternopil:"Тернопіль",lviv:"Львів",chernihiv_city:"Чернігів",kyiv:"Київ",zhytomyr:"Житомир",vinnytsia:"Вінниця",khmelnytskyi:"Хмельницький",kamianets:"Кам'янець-Подільський"},
+  name:{frankivsk:"Івано-Франківськ",lviv:"Львів",chernihiv_city:"Чернігів",kyiv:"Київ",zhytomyr:"Житомир",vinnytsia:"Вінниця",khmelnytskyi:"Хмельницький",kamianets:"Кам'янець-Подільський"},
   note:"Прогноз погоди (Open-Meteo / MET Norway), оновлення кожні 30 хв. Реальний стан доріг може відрізнятися. При високій небезпеці: більше часу на дорогу, обережно на зупинках і сходах, затримки – нормально."},
  ru:{soon:"ближайшие 6 ч.",later:"позже {l} – {k}, с {t}",t:"🧊 Гололёд",none:"гололёда не ожидается",lvl:["","возможен гололёд","гололёд: высокая опасность","гололёд: очень высокая опасность"],kind:{frz:"ледяной дождь",rainFrz:"дождь при морозе",snow:"снег / снежная каша",wetFrz:"мокрая дорога подмерзает",frost:"иней"},tmp:"от {a} до {b} °C",
-  name:{ternopil:"Тернополь",lviv:"Львов",chernihiv_city:"Чернигов",kyiv:"Киев",zhytomyr:"Житомир",vinnytsia:"Винница",khmelnytskyi:"Хмельницкий",kamianets:"Каменец-Подольский"},
+  name:{frankivsk:"Ивано-Франковск",lviv:"Львов",chernihiv_city:"Чернигов",kyiv:"Киев",zhytomyr:"Житомир",vinnytsia:"Винница",khmelnytskyi:"Хмельницкий",kamianets:"Каменец-Подольский"},
   note:"Прогноз погоды (Open-Meteo / MET Norway), обновление каждые 30 мин. Реальное состояние дорог может отличаться. При высокой опасности: больше времени на дорогу, осторожно на остановках и ступенях, задержки – это нормально."},
 };
 // Alarm-Statistik der Strecke Kiew → Kamjanez, 2.11.–7.12.2026 (offizieller Alarm-Datensatz, Bezirke an der Strecke)
@@ -1641,7 +1643,7 @@ function renderWx(){
   if(!WX||!WX.places||Date.now()-WX.at>3*3600e3){c.hidden=true;return}
   const U=WX_UI[lang]||WX_UI.uk,cl=["ok","warn","bad","bad"];
   c.hidden=false;$("wxT").textContent=U.t;$("wxNote").textContent=U.note;
-  $("wxList").innerHTML=Object.entries(WX.places).filter(([k])=>k!=="chernihiv_city"&&!(((TRIP_POS||{}).log||[]).some(x=>x.cp==="kamDep")?["kyiv","zhytomyr","vinnytsia","khmelnytskyi"]:["ternopil","lviv"]).includes(k)).map(([k,p])=>{
+  $("wxList").innerHTML=Object.entries(WX.places).filter(([k])=>k!=="chernihiv_city"&&!(((TRIP_POS||{}).log||[]).some(x=>x.cp==="kamDep")?["kyiv","zhytomyr","vinnytsia","khmelnytskyi"]:["frankivsk","lviv"]).includes(k)).map(([k,p])=>{
     const nm=k==="pos"?"📍 "+(p.name||""):U.name[k]||k;
     const S=p.s||p,tm=x=>localTime(new Date(x).toISOString());
     let what=(S.lvl?U.lvl[S.lvl]+" – "+(U.kind[S.kind]||""):U.none)+" ("+U.soon+")";
