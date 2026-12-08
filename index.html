@@ -1700,7 +1700,7 @@ function renderWx(){
       tm=x=>(dd(x)!==dd(Date.now())?new Date(x).toLocaleDateString(lc,{weekday:"short",timeZone:tz})+" ":"")+new Date(x).toLocaleTimeString(lc,{hour:"2-digit",minute:"2-digit",timeZone:tz});
     let what=(S.lvl?U.lvl[S.lvl]+" – "+(U.kind[S.kind]||""):U.none)+" ("+U.soon+")";
     if(p.lvl>S.lvl)what+=" · "+fmt(U.later,{l:U.lvl[p.lvl],k:U.kind[p.kind]||"",t:tm(p.from)});
-    if(p.dwd)what+=" · ⚠️ DWD: "+p.dwd.ev+" – "+fmt(U.until,{t:tm(p.dwd.until)});
+    if(p.dwd)what+=" · ⚠️ DWD: "+(p.dwd.ev.charAt(0)+p.dwd.ev.slice(1).toLowerCase())+" "+fmt(U.until,{t:tm(p.dwd.until)});
     const tmp=p.tmin!==null&&p.tmin!==undefined?fmt(U.tmp,{a:num(p.tmin),b:num(p.tmax)}):"";
     return `<div class="row"><span class="dot ${cl[(p.s||p).lvl]||""}"></span><div class="grow"><div class="name">${escH(nm)}</div><div class="sub">${escH(what)}</div></div><div class="right">${tmp}</div></div>`}).join("");
 }
