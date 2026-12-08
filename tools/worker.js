@@ -1388,7 +1388,7 @@ async function tripReport(env, b) {
   // doppelt getippt (gleiche Etappe, Stadt oder GPS-Punkt innerhalb von 3 Min.): aktualisieren, aber nicht erneut senden
   const near = prev && pos.lat !== undefined && prev.lat !== undefined && Math.abs(prev.lat - pos.lat) < 0.03 && Math.abs(prev.lon - pos.lon) < 0.03;
   const dup = prev && now - prev.at < 3 * 60e3 && (prev.cp || null) === (pos.cp || null) && (near || (pos.lat === undefined && (prev.city || "") === (pos.city || "")));
-  const log = dup ? prev.log || [] : ((prev && prev.log) || []).concat([{ at: now, cp: pos.cp || null, city: pos.city || pos.place || null }]).slice(-20);
+  const log = dup ? prev.log || [] : ((prev && prev.log) || []).concat([{ at: now, cp: pos.cp || null, city: pos.city || pos.place || null }]).slice(-80);
   await kv(env).put("trip_pos", JSON.stringify({ ...pos, log }));
   const test = now < TRIP.from, time = kyivTime(new Date(now).toISOString());
   if (dup) return { ...pos, log };

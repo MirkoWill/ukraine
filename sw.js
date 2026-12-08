@@ -6,7 +6,7 @@
 
 const WORKER = "https://ukraine-alarm.plain-paper-0d28.workers.dev";
 const ICON = "icons/icon-192.png";
-const CACHE = "app-v19";
+const CACHE = "app-v20";
 const LIVE_CACHE = "live";
 const APP = [
   "./", "index.html", "manifest.webmanifest", "fonts/fonts.css", "data/stats.json", "data/ua-map.json",
