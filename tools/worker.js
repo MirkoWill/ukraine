@@ -1598,6 +1598,8 @@ function iceHour(h, wet) {
   if ((h.sn > 0 || WX_SNOW.has(h.c) || h.c === "snow" || h.c === "sleet") && T <= 1.5) return [h.sn >= 1 || p >= 1.5 ? 3 : h.sn >= 0.3 || p >= 0.4 ? 2 : 1, "snow"];
   if (p >= 0.1 && T <= 0.5) return [3, "rainFrz"];
   if (T <= 0 && wet >= 0.3) return [wet >= 1 ? 2 : 1, "wetFrz"]; // nur nach nennenswertem Niederschlag „hoch“
+  if ((h.c === 48 || h.c === "fog") && T <= 0.5) return [2, "fog"]; // Eisnebel: Raureif auf der Fahrbahn
+  if (h.c === 45 && T <= 0) return [1, "fog"];
   if (T <= 0 && h.d !== null && h.d !== undefined && T - h.d <= 1.5) return [1, "frost"];
   return [0, ""];
 }
@@ -1649,16 +1651,33 @@ async function refreshWx(env, force) {
   const places = {};
   keys.forEach((k, i) => { places[k] = wxSummary(raw[i], now); });
   if (places.pos) places.pos.name = [pos.city || pos.place, pos.state].filter(Boolean).join(", ");
+  // Deutschland: amtliche Glätte-Warnungen des DWD (über Bright Sky) – das Modell übersieht z. B. Eisnebel/Reif
+  const inDE = (lat, lon) => lat > 47.2 && lat < 55.1 && lon > 5.8 && lon < 14.6; // grob, Grenzgebiet über pos.country
+  for (let i = 0; i < keys.length; i++) {
+    const [la, lo] = pts[i];
+    if (!(keys[i] === "forst" || keys[i] === "berlin" || (keys[i] === "pos" && pos && pos.country === "de") || (keys[i] === "pos" && inDE(la, lo)))) continue;
+    try {
+      const r = await fetch(`https://api.brightsky.dev/alerts?lat=${la.toFixed(3)}&lon=${lo.toFixed(3)}`, { headers: { "user-agent": "travel-safety-helper/1.0" } });
+      const j = r.ok ? await r.json() : null;
+      const al = ((j && j.alerts) || []).filter((a) => /GLÄTTE|GLATTEIS|EISREGEN|SCHNEE|REIF|EISNEBEL/i.test(`${a.event_de || ""} ${a.headline_de || ""}`) && (!a.expires || Date.parse(a.expires) > now));
+      if (!al.length) continue;
+      const sevL = { minor: 2, moderate: 2, severe: 3, extreme: 3 }, A = al.sort((a, b) => (sevL[b.severity] || 2) - (sevL[a.severity] || 2))[0];
+      const P = places[keys[i]], L = sevL[A.severity] || 2, from = Math.max(now, Date.parse(A.onset || A.effective) || now), to = Date.parse(A.expires) || now + 6 * 3600e3;
+      P.dwd = { ev: A.event_de || A.headline_de || "Glätte", until: to };
+      if (from < now + 6 * 3600e3 && (!P.s || P.s.lvl < L)) P.s = { lvl: L, kind: "dwd", from, to };
+      if (P.lvl < L) Object.assign(P, { lvl: L, kind: "dwd", from, to });
+    } catch (e) {}
+  }
   const wx = { at: now, src, places };
   await kv(env).put("wx", JSON.stringify(wx));
   return wx;
 }
 const WX_TEXT = {
-  uk: { l: "uk", kind: { frz: "крижаний дощ", rainFrz: "дощ при морозі – ожеледь", snow: "сніг / сніжна каша", wetFrz: "мокра дорога замерзає", frost: "можлива ожеледь (іній)" }, lvl: ["", "ймовірна", "висока", "дуже висока"],
+  uk: { l: "uk", kind: { fog: "крижаний туман – іній на дорозі", dwd: "офіційне попередження (DWD)", frz: "крижаний дощ", rainFrz: "дощ при морозі – ожеледь", snow: "сніг / сніжна каша", wetFrz: "мокра дорога замерзає", frost: "можлива ожеледь (іній)" }, lvl: ["", "ймовірна", "висока", "дуже висока"],
     warn: "🧊 Ожеледиця на дорогах", line: (p, l, k, f, t) => `• ${p}: небезпека ${l} – ${k}, ${f}–${t}`, todo: "Автобус/авто: більше часу на дорогу, обережно на зупинках і сходах, взуття з протектором. Затримки – нормально.", brief: (l, k, f, t) => `🧊 Ожеледиця: небезпека ${l} – ${k} (${f}–${t}).` },
-  ru: { l: "ru", kind: { frz: "ледяной дождь", rainFrz: "дождь при морозе – гололёд", snow: "снег / снежная каша", wetFrz: "мокрая дорога подмерзает", frost: "возможен гололёд (иней)" }, lvl: ["", "возможна", "высокая", "очень высокая"],
+  ru: { l: "ru", kind: { fog: "ледяной туман – иней на дороге", dwd: "официальное предупреждение (DWD)", frz: "ледяной дождь", rainFrz: "дождь при морозе – гололёд", snow: "снег / снежная каша", wetFrz: "мокрая дорога подмерзает", frost: "возможен гололёд (иней)" }, lvl: ["", "возможна", "высокая", "очень высокая"],
     warn: "🧊 Гололёд на дорогах", line: (p, l, k, f, t) => `• ${p}: опасность ${l} – ${k}, ${f}–${t}`, todo: "Автобус/авто: больше времени на дорогу, осторожно на остановках и ступенях, обувь с протектором. Задержки – это нормально.", brief: (l, k, f, t) => `🧊 Гололёд: опасность ${l} – ${k} (${f}–${t}).` },
-  de: { l: "de", kind: { frz: "Eisregen", rainFrz: "Regen bei Frost – Glatteis", snow: "Schnee / Schneematsch", wetFrz: "überfrierende Nässe", frost: "Reifglätte möglich" }, lvl: ["", "möglich", "hoch", "sehr hoch"],
+  de: { l: "de", kind: { fog: "Eisnebel – Reif auf der Fahrbahn", dwd: "amtliche Warnung (DWD)", frz: "Eisregen", rainFrz: "Regen bei Frost – Glatteis", snow: "Schnee / Schneematsch", wetFrz: "überfrierende Nässe", frost: "Reifglätte möglich" }, lvl: ["", "möglich", "hoch", "sehr hoch"],
     warn: "🧊 Glätte auf den Straßen", line: (p, l, k, f, t) => `• ${p}: Gefahr ${l} – ${k}, ${f}–${t}`, todo: "Bus/Auto: mehr Zeit einplanen, Vorsicht an Haltestellen und Stufen, Schuhe mit Profil. Verspätungen sind normal.", brief: (l, k, f, t) => `🧊 Glätte: Gefahr ${l} – ${k} (${f}–${t}).` },
 };
 for (const l of Object.keys(WX_TEXT)) if (TG_TEXT[l]) TG_TEXT[l].wx = WX_TEXT[l];
