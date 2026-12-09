@@ -1313,7 +1313,7 @@ async function airAlert(env, air) {
 // ---------- Reise (Rückreise nach Berlin) ----------
 // Zeitraum, in dem Telegram bei Alarm in jedem der drei Orte warnt (sie kann an jedem davon sein).
 // Danach schaltet sich alles von selbst ab. Zeiten in UTC (Kyjiw = UTC+2).
-const TRIP = { from: Date.parse("2026-12-07T03:00:00Z"), to: Date.parse("2026-12-12T10:00:00Z") }; // endet früher mit „Grenze überquert“ / „In Berlin“
+const TRIP = { from: Date.parse("2026-12-07T03:00:00Z"), to: Date.parse("2026-12-09T04:00:00Z") }; // Ankunft Berlin 9.12. // endet früher mit „Grenze überquert“ / „In Berlin“
 const TRIP_KEYS = ["chernihiv_city", "kyiv", "kamianets"];
 // Raketen-/Ballistik-Meldungen, die einen der Reiseorte nennen (Tschernihiw deckt die bisherige Warnung ab)
 const TRIP_RE = { kyiv: /Київ|Києв|Киев|столиц/i, kamianets: /Хмельни[цч]|Кам['’ʼ`]?янець|Кам['’ʼ`]?янецьк|Поділл/i };

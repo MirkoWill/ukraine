@@ -44,3 +44,8 @@ Der Server wird automatisch neu eingespielt (Workflow „Worker einspielen“), 
 - Entfallen: Abend-/Morgen-Lage, Meldungen bei Stufe 4/5, 2-Minuten-Updates, Alarm-Push bei Alarm in Tschernihiw, tägliche Push-Zusammenfassung.
 - Tageszusammenfassung im Reiter „Tschernihiw“ und Statistik: weiter einmal täglich um 8:00 Kyjiw (= 7:00 Berlin).
 - Volle Begleitung wieder einschalten: `QUIET = false`, committen, pushen (Workflow spielt den Worker ein).
+
+## Reise beendet (9.12.2026)
+
+Tetiana ist am 9.12. in Berlin angekommen. Reisefenster beendet: `TRIP.to` (worker.js) und `TRIP_END` (index.html) auf 2026-12-09T04:00Z.
+Die Reise-Seite zeigt nur noch „Angekommen“. Für eine neue Reise beide Zeiten neu setzen; Etappen, Countdown und Karten erscheinen dann wieder.
