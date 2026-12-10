@@ -49,3 +49,4 @@ Der Server wird automatisch neu eingespielt (Workflow „Worker einspielen“), 
 
 Tetiana ist am 9.12. in Berlin angekommen. Reisefenster beendet: `TRIP.to` (worker.js) und `TRIP_END` (index.html) auf 2026-12-09T04:00Z.
 Die Reise-Seite zeigt nur noch „Angekommen“. Für eine neue Reise beide Zeiten neu setzen; Etappen, Countdown und Karten erscheinen dann wieder.
+- Nachtrag 10.12.: Im Ruhemodus meldet Telegram auch einen laufenden Angriff auf die Stadt selbst (Stufe 5 mit mehreren Treffern oder Verletzten in 6 Std.), höchstens alle 12 Std.; der Reiter „Tschernihiw“ aktualisiert dann 6 Std. lang alle 2 Min.

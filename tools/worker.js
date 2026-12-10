@@ -910,6 +910,7 @@ const THREAT_BACK = KEEP_DAYS * DAY;
 const PWRSTAT_RE = /електропостачан|знеструмлен|відновлен\S* (живлен|електро)|енергосистем|енергетичн\S* (компан|інфраструктур)|графік\S* відключ/i;
 const STRIKE_NOW_RE = /вибух|влучанн|прил[еі]т|уламк|падіння|пожеж|загин|поранен|постражд/i;
 const RETRO_RE = /(^|[\s«"(])(учора|вчора|минулої доби|за минулу добу|напередодні|протягом (минулої )?доби|за добу)(?![а-яіїєґ])/i;
+const RETRO2_RE = /учорашн|вчорашн|ліквідац\S* наслідків/i; // „наслідки учорашніх атак“ = Rückblick
 async function updateThreat(env, force) {
   const st = (await kv(env).get("threat3", "json")) || { ev: [], keys: [], nights: {}, last: {}, back: {}, done: {} };
   const chans = [...TG_CHANNELS, [MONITOR, "monitor"]];
@@ -1015,6 +1016,12 @@ async function updateThreat(env, force) {
     st.city = (st.city || []).map((c) => (c.k === "impact" && AID_RE.test(c.x) ? { ...c, k: "info" } : c));
     st.fixAid = true; changed = true;
   }
+  if (!st.fixRetro2) { // Stadtrat 10.12. 04:16 UTC „ліквідація наслідків учорашніх атак“ war kein neuer Treffer
+    const T0 = Date.parse("2026-12-10T04:16:41Z");
+    st.ev = st.ev.filter(([t, k]) => !((k === "cityHit" || k === "cityHurt") && Math.abs(t - T0) < 2 * 60e3));
+    st.city = (st.city || []).map((c) => (c.k === "impact" && Math.abs(c.t - T0) < 2 * 60e3 ? { ...c, k: "info" } : c));
+    st.fixRetro2 = true; changed = true;
+  }
   if (!st.fixPwr) { // Stadtrat 8.12. 12:59 UTC: Lagebericht Stromausfall wurde als Einschlag gezählt
     const T0 = Date.parse("2026-12-08T12:59:19Z");
     st.ev = st.ev.filter(([t, k]) => !((k === "cityHit" || k === "cityHurt") && Math.abs(t - T0) < 2 * 60e3));
@@ -1089,7 +1096,7 @@ function cityItems(text, src) {
 function takeCity(st, src, p) {
   st.city = st.city || [];
   if (Date.now() - p.at > DAY) return false;
-  const its = cityItems(p.text, src).map((it) => ((RETRO_RE.test(p.text) || (PWRSTAT_RE.test(p.text) && !STRIKE_NOW_RE.test(p.text))) && (it.k === "impact" || it.k === "boom") ? { ...it, k: "info" } : it)); // Rückblick = kein neuer Treffer
+  const its = cityItems(p.text, src).map((it) => ((RETRO_RE.test(p.text) || RETRO2_RE.test(p.text) || (PWRSTAT_RE.test(p.text) && !STRIKE_NOW_RE.test(p.text))) && (it.k === "impact" || it.k === "boom") ? { ...it, k: "info" } : it)); // Rückblick = kein neuer Treffer
   const old = st.city.find((c) => c.id === src + p.id);
   if (old) { // schon erfasst; nur neu einordnen, wenn die Erkennung inzwischen „Einschlag“ statt „Strom“ ergibt
     if (!((old.k === "power" || old.k === "info") && its[0] && its[0].k === "impact")) return false;
@@ -1741,7 +1748,17 @@ async function threatAlert(env, th, st) {
       await tgBroadcast(env, (T) => [T.fc, T.fcBody, `${T.app}: ${SITE}#news`].join("\n"));
     }
   }
-  if (QUIET) return; // nur Großangriffe (oben), keine Stufen-Meldungen
+  if (QUIET) { // nur Großangriffe: außer Ausblick/Luftlage (oben) auch ein Angriff auf die Stadt mit mehreren Treffern oder Verletzten
+    const h6 = th.h6 || {};
+    if (!(th.levelBase >= 5 && ((h6.cityHit || 0) + (h6.cityHurt || 0) >= 2 || h6.cityHurt >= 1))) return;
+    const pc = (await kv(env).get("cityAttack", "json")) || { at: 0 };
+    await kv(env).put("cityAttack", JSON.stringify({ at: Date.now(), sent: pc.sent && Date.now() - pc.sent < 12 * 3600e3 ? pc.sent : Date.now() }));
+    if (pc.sent && Date.now() - pc.sent < 12 * 3600e3) return; // höchstens alle 12 Std.
+    await kv(env).put("event", JSON.stringify({ kind: "threat", at: new Date().toISOString(), level: 5, why: th.why }));
+    await pushAll(env);
+    await tgBroadcast(env, (T) => [T.rise(5, T.lvl[5]), ...th.why.map((w) => T.why[w]).filter(Boolean), T.advice, `${T.app}: ${SITE}#news`].join("\n"));
+    return;
+  }
   const prev = (await kv(env).get("threatAlert", "json")) || { level: 0, at: 0 };
   // Stufe aus den Ereignissen (die akute Luftlage meldet airAlert selbst)
   const L = th.levelBase;
@@ -2055,7 +2072,8 @@ async function dailySnap(env, force) {
   const daily = kt >= "08:00" && (await kv(env).get("dsnap_day")) !== kd;
   // Großangriff (angekündigt oder läuft): Zusammenfassung alle 2 Min. neu, wie früher die News
   const aa = await kv(env).get("airAlert", "json").catch(() => null), tf = await kv(env).get("threatForecast", "json").catch(() => null);
-  const attack = !!((aa && aa.rank > 0 && Date.now() - aa.at < 12 * 3600e3) || (tf && Date.now() - tf.at < 6 * 3600e3));
+  const ca = await kv(env).get("cityAttack", "json").catch(() => null);
+  const attack = !!((aa && aa.rank > 0 && Date.now() - aa.at < 12 * 3600e3) || (tf && Date.now() - tf.at < 6 * 3600e3) || (ca && Date.now() - ca.at < 6 * 3600e3));
   const old = !daily && !force ? await kv(env).get("dsnap", "json").catch(() => null) : null;
   if (!force && !daily && !(attack && (!old || Date.now() - Date.parse(old.at) >= 2 * 60e3))) return null;
   const live = await liveData(env);
