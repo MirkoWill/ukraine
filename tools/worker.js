@@ -894,7 +894,7 @@ function takePost(st, kind, p) {
   if (st.keys.some(([k, t]) => (k === key || k === nkey) && Math.abs(p.at - t) < 2 * DAY)) return;
   // Rückblick („Учора росіяни атакували Чернігів …“): kein neuer Treffer. Meldet er Verletzte,
   // wird der Treffer von gestern (bis 36 Std. zurück) zu „mit Verletzten“, zum damaligen Zeitpunkt.
-  if ((c === "cityHit" || c === "cityHurt") && RETRO_RE.test(p.text)) {
+  if ((c === "cityHit" || c === "cityHurt") && (RETRO_RE.test(p.text) || RETRO2_RE.test(p.text))) {
     st.keys.push([key, p.at], [nkey, p.at]);
     if (c === "cityHurt") { const e = st.ev.filter(([t, k]) => (k === "cityHit" || k === "cityHurt") && t < p.at - 3600e3 && t > p.at - 36 * 3600e3).pop(); if (e) e[1] = "cityHurt"; }
     return;
@@ -910,7 +910,7 @@ const THREAT_BACK = KEEP_DAYS * DAY;
 const PWRSTAT_RE = /електропостачан|знеструмлен|відновлен\S* (живлен|електро)|енергосистем|енергетичн\S* (компан|інфраструктур)|графік\S* відключ/i;
 const STRIKE_NOW_RE = /вибух|влучанн|прил[еі]т|уламк|падіння|пожеж|загин|поранен|постражд/i;
 const RETRO_RE = /(^|[\s«"(])(учора|вчора|минулої доби|за минулу добу|напередодні|протягом (минулої )?доби|за добу)(?![а-яіїєґ])/i;
-const RETRO2_RE = /учорашн|вчорашн|ліквідац\S* наслідків/i; // „наслідки учорашніх атак“ = Rückblick
+const RETRO2_RE = /учорашн|вчорашн|ліквідац\S* наслідків|завершен\S* (пошуков|аварійн)|законсерв|внаслідок атаки \d+ грудня|переведуть до інших/i; // „наслідки учорашніх атак“ = Rückblick
 async function updateThreat(env, force) {
   const st = (await kv(env).get("threat3", "json")) || { ev: [], keys: [], nights: {}, last: {}, back: {}, done: {} };
   const chans = [...TG_CHANNELS, [MONITOR, "monitor"]];
@@ -1015,6 +1015,13 @@ async function updateThreat(env, force) {
     st.ev = st.ev.filter(([t, k]) => !(k === "cityHit" && Math.abs(t - Date.parse("2026-12-03T14:15:21Z")) < 5 * 60e3));
     st.city = (st.city || []).map((c) => (c.k === "impact" && AID_RE.test(c.x) ? { ...c, k: "info" } : c));
     st.fixAid = true; changed = true;
+  }
+  if (!st.fixRetro3) { // Suspilne 10.12. 08:30 („пошукові роботи завершені“) und 14:40 („ТЕЦ законсервувати“) waren keine neuen Treffer
+    for (const T0 of [Date.parse("2026-12-10T08:30:00Z"), Date.parse("2026-12-10T14:40:00Z")]) {
+      st.ev = st.ev.filter(([t, k]) => !((k === "cityHit" || k === "cityHurt") && Math.abs(t - T0) < 90e3));
+      st.city = (st.city || []).map((c) => (c.k === "impact" && Math.abs(c.t - T0) < 90e3 && RETRO2_RE.test(c.x) ? { ...c, k: "info" } : c));
+    }
+    st.fixRetro3 = true; changed = true;
   }
   if (!st.fixRetro2) { // Stadtrat 10.12. 04:16 UTC „ліквідація наслідків учорашніх атак“ war kein neuer Treffer
     const T0 = Date.parse("2026-12-10T04:16:41Z");
