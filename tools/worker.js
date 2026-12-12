@@ -894,7 +894,7 @@ function takePost(st, kind, p) {
   if (st.keys.some(([k, t]) => (k === key || k === nkey) && Math.abs(p.at - t) < 2 * DAY)) return;
   // Rückblick („Учора росіяни атакували Чернігів …“): kein neuer Treffer. Meldet er Verletzte,
   // wird der Treffer von gestern (bis 36 Std. zurück) zu „mit Verletzten“, zum damaligen Zeitpunkt.
-  if ((c === "cityHit" || c === "cityHurt") && (RETRO_RE.test(p.text) || RETRO2_RE.test(p.text))) {
+  if ((c === "cityHit" || c === "cityHurt") && (RETRO_RE.test(p.text) || RETRO2_RE.test(p.text) || retroDate(p.text, p.at))) {
     st.keys.push([key, p.at], [nkey, p.at]);
     if (c === "cityHurt") { const e = st.ev.filter(([t, k]) => (k === "cityHit" || k === "cityHurt") && t < p.at - 3600e3 && t > p.at - 36 * 3600e3).pop(); if (e) e[1] = "cityHurt"; }
     return;
@@ -910,7 +910,14 @@ const THREAT_BACK = KEEP_DAYS * DAY;
 const PWRSTAT_RE = /електропостачан|знеструмлен|відновлен\S* (живлен|електро)|енергосистем|енергетичн\S* (компан|інфраструктур)|графік\S* відключ/i;
 const STRIKE_NOW_RE = /вибух|влучанн|прил[еі]т|уламк|падіння|пожеж|загин|поранен|постражд/i;
 const RETRO_RE = /(^|[\s«"(])(учора|вчора|минулої доби|за минулу добу|напередодні|протягом (минулої )?доби|за добу)(?![а-яіїєґ])/i;
-const RETRO2_RE = /учорашн|вчорашн|ліквідац\S* наслідків|завершен\S* (пошуков|аварійн)|законсерв|внаслідок атаки \d+ грудня|переведуть до інших/i; // „наслідки учорашніх атак“ = Rückblick
+const RETRO_DATE_RE = /атак\S*[^.]{0,40}? (\d{1,2}) (січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)/i;
+// „Загибла внаслідок атаки на Чернігів 9 грудня“ = Rückblick, wenn das Datum nicht der Tag des Posts (Kyjiw) ist
+function retroDate(text, at) {
+  const m = RETRO_DATE_RE.exec(text || ""); if (!m) return false;
+  const d = +new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Kyiv", day: "numeric" }).format(new Date(at || Date.now()));
+  return +m[1] !== d;
+}
+const RETRO2_RE = /учорашн|вчорашн|ліквідац\S* наслідків|завершен\S* (пошуков|аварійн)|законсерв|переведуть до інших/i; // „наслідки учорашніх атак“ = Rückblick
 async function updateThreat(env, force) {
   const st = (await kv(env).get("threat3", "json")) || { ev: [], keys: [], nights: {}, last: {}, back: {}, done: {} };
   const chans = [...TG_CHANNELS, [MONITOR, "monitor"]];
@@ -1016,6 +1023,12 @@ async function updateThreat(env, force) {
     st.city = (st.city || []).map((c) => (c.k === "impact" && AID_RE.test(c.x) ? { ...c, k: "info" } : c));
     st.fixAid = true; changed = true;
   }
+  if (!st.fixRetro4) { // Suspilne 11.12. 09:13: Nachruf zur Attacke vom 9.12., kein neuer Treffer
+    const T0 = Date.parse("2026-12-11T09:13:02Z");
+    st.ev = st.ev.filter(([t, k]) => !((k === "cityHit" || k === "cityHurt") && Math.abs(t - T0) < 90e3));
+    st.city = (st.city || []).map((c) => (c.k === "impact" && Math.abs(c.t - T0) < 90e3 && retroDate(c.x, c.t) ? { ...c, k: "info" } : c));
+    st.fixRetro4 = true; changed = true;
+  }
   if (!st.fixRetro3) { // Suspilne 10.12. 08:30 („пошукові роботи завершені“) und 14:40 („ТЕЦ законсервувати“) waren keine neuen Treffer
     for (const T0 of [Date.parse("2026-12-10T08:30:00Z"), Date.parse("2026-12-10T14:40:00Z")]) {
       st.ev = st.ev.filter(([t, k]) => !((k === "cityHit" || k === "cityHurt") && Math.abs(t - T0) < 90e3));
@@ -1103,7 +1116,7 @@ function cityItems(text, src) {
 function takeCity(st, src, p) {
   st.city = st.city || [];
   if (Date.now() - p.at > DAY) return false;
-  const its = cityItems(p.text, src).map((it) => ((RETRO_RE.test(p.text) || RETRO2_RE.test(p.text) || (PWRSTAT_RE.test(p.text) && !STRIKE_NOW_RE.test(p.text))) && (it.k === "impact" || it.k === "boom") ? { ...it, k: "info" } : it)); // Rückblick = kein neuer Treffer
+  const its = cityItems(p.text, src).map((it) => ((RETRO_RE.test(p.text) || RETRO2_RE.test(p.text) || retroDate(p.text, p.at) || (PWRSTAT_RE.test(p.text) && !STRIKE_NOW_RE.test(p.text))) && (it.k === "impact" || it.k === "boom") ? { ...it, k: "info" } : it)); // Rückblick = kein neuer Treffer
   const old = st.city.find((c) => c.id === src + p.id);
   if (old) { // schon erfasst; nur neu einordnen, wenn die Erkennung inzwischen „Einschlag“ statt „Strom“ ergibt
     if (!((old.k === "power" || old.k === "info") && its[0] && its[0].k === "impact")) return false;
