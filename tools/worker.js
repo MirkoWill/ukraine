@@ -701,7 +701,10 @@ function rssItem(it, kind) {
 async function mediaNews(lang) {
   const feeds = [
     // Google antwortet aus Cloudflare oft erst nach Sekunden oder mit Fehlern: höchstens 3 s warten
-    fetchText(NEWS_Q[lang], { cookie: "CONSENT=YES+cb; SOCS=CAI" }, 3000).then((x) => [x, "google"]),
+    // ein zweiter Versuch, falls der erste scheitert (14.12.: Google lieferte aus Cloudflare 0 Einträge)
+    fetchText(NEWS_Q[lang], { cookie: "CONSENT=YES+cb; SOCS=CAI" }, 3000)
+      .catch(() => fetchText(NEWS_Q[lang] + "&_=1", { cookie: "CONSENT=YES+cb; SOCS=CAI" }, 5000))
+      .then((x) => [x, "google"]),
     fetchText(NEWS_BING[lang], {}, 4000).then((x) => [x, "bing"]),
   ];
   const out = [], count = { google: 0, bing: 0 };
