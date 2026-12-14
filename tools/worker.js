@@ -764,11 +764,22 @@ async function getNews(lang, env, ctx) {
     }
   }
   const { data, ok } = await buildNews(key);
+  await keepMedia(env, key, data);
   if (ok) { NEWS_CACHE[key] = { t: Date.now(), data }; if (env && kv(env)) await kv(env).put("news_" + key, JSON.stringify(data)); }
   return data;
 }
+// Liefert Google keine Einträge (14.12.: aus Cloudflare 0), die letzten guten Berichte weiterzeigen, solange sie jünger als 36 Std. sind
+async function keepMedia(env, key, data) {
+  if (!env || !kv(env) || !data) return;
+  const k = "media_" + key;
+  if (data.news && data.news.length && data.sources && data.sources.google) { await kv(env).put(k, JSON.stringify(data.news)); return; }
+  const old = (await kv(env).get(k, "json")) || [];
+  const fresh = old.filter((n) => Date.now() - Date.parse(n.at) < 36 * 3600e3 && !(data.news || []).some((m) => m.title === n.title));
+  if (fresh.length) data.news = (data.news || []).concat(fresh).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 15);
+}
 async function refreshNews(env, key) {
   const { data, ok } = await buildNews(key);
+  await keepMedia(env, key, data);
   if (ok) { NEWS_CACHE[key] = { t: Date.now(), data }; await kv(env).put("news_" + key, JSON.stringify(data)); }
 }
 
