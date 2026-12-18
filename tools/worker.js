@@ -836,7 +836,7 @@ function classifyMonitor(text) {
   // zeitlich konkrete Warnung: „heute Nacht / diese Nacht … Gefahr eines (ballistischen) Angriffs“
   if (/сьогодні вночі|цієї ночі|найближчої ночі|сьогодні ввечері/i.test(text) && /загроз|не ігноруйте/i.test(text) && /балісти|ракет|масован|удар/i.test(text)) return "prepStrong";
   if (MON_PREP_RE.test(text) && /масован|балісти|ракет|удар/i.test(text)) return "prep";
-  if (MON_BOMBER_RE.test(text)) return "bombers";
+  if (MON_BOMBER_RE.test(text) && !(/переліт|перебазув|тренуван|навчальн/i.test(text) && !/бойов/i.test(text))) return "bombers";
   return null;
 }
 
@@ -852,7 +852,7 @@ function classifyAir(text) { // Luftwaffe: jede Zeile einzeln (eine Meldung nenn
   return out;
 }
 // Verwaltungsmeldungen über Hilfe/Entschädigung nach früheren Angriffen – kein neuer Einschlag
-const AID_RE = /допомог|виплат|компенсац|виділили|виділен|виконавч\S* комітет|ухвалив|рішенн|відшкодув|єВідновлен|відбудов/i;
+const AID_RE = /допомог|виплат|компенсац|виділили|виділен|виконавч\S* комітет|ухвалив|рішенн|відшкод|єВідновлен|відбудов/i;
 function classifyLocal(text) { // Suspilne / Gebietsverwaltung: Folgen von Angriffen
   if (AID_RE.test(text)) return null;
   if (NOT_RE.test(text) || /Повітряних сил/.test(text) || text.length > 700) return null;
@@ -1037,6 +1037,13 @@ async function updateThreat(env, force) {
     st.city = (st.city || []).map((c) => (c.k === "impact" && AID_RE.test(c.x) ? { ...c, k: "info" } : c));
     st.fixAid = true; changed = true;
   }
+  if (!st.fixAid2) { // 17.12. Suspilne „відшкодовуватимуть витрати … вікон“ (Hilfe, kein Treffer); 18.12. Tu-95 „Переліт на Якутію“ (kein Angriff)
+    const T0 = Date.parse("2026-12-17T12:35:00Z");
+    st.ev = st.ev.filter(([t, k]) => !((k === "cityHit" || k === "cityHurt") && Math.abs(t - T0) < 2 * 60e3));
+    st.city = (st.city || []).map((c) => (c.k === "impact" && AID_RE.test(c.x) ? { ...c, k: "info" } : c));
+    st.air = (st.air || []).filter((a) => !/Якут|переліт/i.test(a.x || ""));
+    st.fixAid2 = true; changed = true;
+  }
   if (!st.fixRetro4) { // Suspilne 11.12. 09:13: Nachruf zur Attacke vom 9.12., kein neuer Treffer
     const T0 = Date.parse("2026-12-11T09:13:02Z");
     st.ev = st.ev.filter(([t, k]) => !((k === "cityHit" || k === "cityHurt") && Math.abs(t - T0) < 90e3));
@@ -1130,7 +1137,7 @@ function cityItems(text, src) {
 function takeCity(st, src, p) {
   st.city = st.city || [];
   if (Date.now() - p.at > DAY) return false;
-  const its = cityItems(p.text, src).map((it) => ((RETRO_RE.test(p.text) || RETRO2_RE.test(p.text) || retroDate(p.text, p.at) || (PWRSTAT_RE.test(p.text) && !STRIKE_NOW_RE.test(p.text))) && (it.k === "impact" || it.k === "boom") ? { ...it, k: "info" } : it)); // Rückblick = kein neuer Treffer
+  const its = cityItems(p.text, src).map((it) => ((RETRO_RE.test(p.text) || RETRO2_RE.test(p.text) || retroDate(p.text, p.at) || AID_RE.test(p.text) || (PWRSTAT_RE.test(p.text) && !STRIKE_NOW_RE.test(p.text))) && (it.k === "impact" || it.k === "boom") ? { ...it, k: "info" } : it)); // Rückblick = kein neuer Treffer
   const old = st.city.find((c) => c.id === src + p.id);
   if (old) { // schon erfasst; nur neu einordnen, wenn die Erkennung inzwischen „Einschlag“ statt „Strom“ ergibt
     if (!((old.k === "power" || old.k === "info") && its[0] && its[0].k === "impact")) return false;
@@ -1190,6 +1197,7 @@ function airItem(text, src) {
   if (/Відбій загрози|відбій ракетної/i.test(text)) return { ph: "end" };
   if (src === "mon" && /^\W*Кот(и|ики)[\s,!.]|модифікац|характеристик/i.test(text)) return null;
   if (MON_PREP_RE.test(text) && !/зараз|в повітрі|виліт/i.test(text)) return null; // Ankündigungen, keine laufende Lage
+  if (/переліт|перебазув|тренуван|навчальн/i.test(text) && !AIR_LAUNCH_DONE_RE.test(text) && !/бойов/i.test(text)) return null; // Überführung/Training (18.12.: „Переліт на Якутію“), kein Angriff
   if (monAirborne(text) && !AIR_LAUNCH_DONE_RE.test(text)) return /Ту-95|Ту-160/i.test(text) ? { ph: "bombers" } : { ph: "ballistic" }; // Tu-22M3/MiG-31K allein: nur Hinweis
   if (/передислокац|споряджен|виведено .{0,40}носі/i.test(text)) return null; // Vorbereitung → Ausblick, kein laufender Angriff
   if (!MISSILE_WORD_RE.test(text)) return null; // z. B. Drohnenstarts („Відмічено пуски: Орел — 4 групи“)
