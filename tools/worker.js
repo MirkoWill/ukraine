@@ -603,7 +603,11 @@ const UA_MONTHS = { січня: 1, лютого: 2, березня: 3, квіт�
 function planDate(text, at) { // „на 2 грудня“ / „2 грудня в області“ / „02.12“ → "2026-12-02"
   const y = +kyivDay(at).slice(0, 4);
   let m = text.match(/(\d{1,2})\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)/i);
-  if (m) return `${y}-${String(UA_MONTHS[m[2].toLowerCase()]).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  if (m) { // Jahreswechsel: „1 січня“, gepostet im Dezember, gehört ins nächste Jahr (und umgekehrt)
+    const mo = UA_MONTHS[m[2].toLowerCase()], pm = +kyivDay(at).slice(5, 7);
+    const yy = mo === 1 && pm === 12 ? y + 1 : mo === 12 && pm === 1 ? y - 1 : y;
+    return `${yy}-${String(mo).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  }
   m = text.match(/\b(\d{2})\.(\d{2})\.(20\d\d)\b/);
   if (m) return `${m[3]}-${m[2]}-${m[1]}`;
   return null;
